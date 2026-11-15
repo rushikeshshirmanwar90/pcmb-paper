@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AppearanceProvider } from '@/context/appearance-context';
@@ -101,7 +101,18 @@ function NavigationShell() {
 export default function TabLayout() {
   // The student look's font, bundled; the native splash stays up until it's ready.
   const fontsReady = useAppFonts();
+  const segments = useSegments();
+  const localLab = __DEV__ && process.env.EXPO_PUBLIC_AI_LAB_ENABLED === 'true' && segments[0] === 'ai-learning';
+  useEffect(() => { if (localLab && fontsReady) void SplashScreen.hideAsync(); }, [localLab, fontsReady]);
   if (!fontsReady) return null;
+  // Explicit local lab route only; existing authentication and tabs retain their normal gate.
+  if (localLab) return (
+    <AppearanceProvider>
+      <DesignProvider design={designForRole('student')}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </DesignProvider>
+    </AppearanceProvider>
+  );
   return (
     <AppearanceProvider>
       <AuthProvider>
