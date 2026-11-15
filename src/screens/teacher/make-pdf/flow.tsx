@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { confirmAction } from '@/components/confirm-action';
+import { Notice } from '@/components/kit';
 import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { SmartPdfScreen } from '@/components/smart-pdf-screen';
 import { useAuth } from '@/context/auth-context';
 import { useKeepServerConnection } from '@/hooks/use-keep-server-connection';
-import { loadPaperStyle, savePaperStyle } from '@/services/paper-style-prefs';
 import { type SavedPdf } from '@/services/pdf-library';
 import { loadPdfWatermark, savePdfWatermark } from '@/services/pdf-watermark-prefs';
 import { createPdfsFor, PdfRequestError, type PdfStage } from '@/services/question-pdf';
@@ -13,49 +13,53 @@ import { DEFAULT_PAPER_STYLE, type PaperStyle } from '@/shared/paper-style';
 import { cleanWatermark } from '@/shared/watermark';
 import { bankSummary, EMPTY_BANK_SCOPE, type BankScope } from '@/screens/teacher/make-pdf/bank-scope';
 import { DoneStep } from '@/screens/teacher/make-pdf/done-step';
-import { DEFAULT_DURATION_MINUTES, dayKey, ExamSettingsStep, startOfToday, type ExamForm } from '@/screens/teacher/make-pdf/exam-settings';
+import { dayKey, ExamSettingsStep, startOfToday, type ExamForm } from '@/screens/teacher/make-pdf/exam-settings';
 import { chaptersOf, marksPerQuestionFor, standardsOf, titleFromNames, type PdfKind } from '@/screens/teacher/make-pdf/model';
-import { OnePageSelect } from '@/screens/teacher/make-pdf/one-page';
-import { deriveSubjects, subjectHeader } from '@/screens/teacher/make-pdf/pdf-subjects';
+import { PaperClassStep, PaperFormatStep, PaperQuestionsStep } from '@/screens/teacher/make-pdf/one-page';
+import { deriveSubjects, subjectHeader, unresolvedSubjectMessage } from '@/screens/teacher/make-pdf/pdf-subjects';
 import { SubjectReview } from '@/screens/teacher/make-pdf/subject-review';
 import { StepHeader } from '@/screens/teacher/make-pdf/ui';
 import type { Question } from '@/types/pcmb';
 import { selectedQuestions, type SubjectSelection } from '@/screens/teacher/question-selection/model';
 
-/** One screen to choose the questions, then the existing PDF settings, then the finished PDF. */
-type Step = 'select' | 'settings' | 'done';
+/** Four short steps, each with one job, then the finished paper. */
+type Step = 'class' | 'questions' | 'format' | 'settings' | 'done';
 
-const STEP_INFO: Record<Step, { index: number; title: string }> = {
-  select: { index: 0, title: 'Make PDF' },
-  settings: { index: 1, title: 'PDF settings' },
-  done: { index: 1, title: 'PDF ready' },
+const STEPS = 4;
+const STEP_INFO: Record<Step, { index: number; name: string }> = {
+  class: { index: 0, name: 'Class' },
+  questions: { index: 1, name: 'Questions' },
+  format: { index: 2, name: 'Paper or slides' },
+  settings: { index: 3, name: 'Paper details' },
+  done: { index: 3, name: '' },
 };
 
-const DEFAULT_COUNT = 30;
 
 const newExamForm = (): ExamForm => ({
   title: null,
   standard: null,
   paperSet: '1',
   date: startOfToday(),
-  duration: DEFAULT_DURATION_MINUTES,
   choice: 'answers',
   watermark: '',
   style: DEFAULT_PAPER_STYLE,
 });
 
 /**
- * Make PDF, for teachers: one screen to choose the course, class, exam, subject,
- * source, chapters and topics and then the questions (by hand or at random),
- * followed by the existing Exam PDF or Smart PDF settings. The rules for what a
- * choice does to the ones after it live in bank-scope.ts.
+ * Make a paper, for teachers, in four short steps: the class, the questions (by
+ * hand or at random), what to make of them (an exam paper or classroom slides),
+ * then that one's details, and the finished paper. One header says where the teacher
+ * is. The rules for what a choice does to the ones after it live in bank-scope.ts.
  */
 export function MakePdfFlow({
   onViewPdfs,
+  onExit,
   bottomInset = 0,
   active = true,
 }: {
   onViewPdfs?: () => void;
+  /** Leaves the flow from its first step (back to Papers); what was chosen is kept. */
+  onExit?: () => void;
   bottomInset?: number;
   /** The tab is on screen; the flow stays mounted (keeping its choices) while other tabs show. */
   active?: boolean;
@@ -64,10 +68,9 @@ export function MakePdfFlow({
   const userId = user?.id ?? '';
   const institute = user?.tuition?.name ?? '';
 
-  const [step, setStep] = useState<Step>('select');
+  const [step, setStep] = useState<Step>('class');
   const [kind, setKind] = useState<PdfKind>('exam');
   const [scope, setScope] = useState<BankScope>(EMPTY_BANK_SCOPE);
-  const [count, setCount] = useState(DEFAULT_COUNT);
   const [selected, setSelected] = useState<Question[]>([]);
   const [sessions, setSessions] = useState<SubjectSelection[]>([]);
   const [form, setForm] = useState<ExamForm>(newExamForm);
@@ -78,14 +81,15 @@ export function MakePdfFlow({
   // The form leads to requests; keep the connection fresh while it is filled in.
   useKeepServerConnection(active && step !== 'done');
 
-  // The teacher's remembered watermark and paper style, unless they've already changed them here.
+  // The watermark the teacher typed last (kept in AsyncStorage) fills the field, unless they've already typed here.
+  // The paper's look always uses the defaults.
   const touchedForm = useRef(false);
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    void Promise.all([loadPaperStyle(userId), loadPdfWatermark(userId)]).then(([style, watermark]) => {
-      if (cancelled || touchedForm.current) return;
-      setForm((current) => ({ ...current, style: style.saved ? style.style : current.style, watermark: watermark ?? current.watermark }));
+    void loadPdfWatermark(userId).then((watermark) => {
+      if (cancelled || touchedForm.current || watermark === null) return;
+      setForm((current) => ({ ...current, watermark }));
     });
     return () => {
       cancelled = true;
@@ -94,26 +98,30 @@ export function MakePdfFlow({
   const changeForm = (next: ExamForm) => {
     touchedForm.current = true;
     setForm(next);
-    if (userId && next.style !== form.style) void savePaperStyle(userId, next.style);
+  };
+  const saveWatermark = (watermark: string) => {
+    if (userId) void savePdfWatermark(userId, watermark);
   };
 
   const busy = stage !== null;
   // The picked questions are already in the teacher's subject order, which is the order the PDF prints them in.
   const subject = subjectHeader(deriveSubjects(selected));
+  const subjectBlock = unresolvedSubjectMessage(selected);
   const chapters = scope.topics.length ? scope.topics : scope.chapters.length ? scope.chapters : chaptersOf(selected);
   const titleDefault = titleFromNames(chapters) || [scope.course === 'Competitive' ? scope.exam : scope.course, scope.standard, subject].filter(Boolean).join(' ');
   const standardDefault = standardsOf(selected);
 
   const makeExamPdf = async (style: PaperStyle) => {
     if (selected.length === 0) return;
+    if (subjectBlock) {
+      setPdfError(subjectBlock);
+      return;
+    }
     setPdfError(null);
     setStage({ stage: 'making', count: selected.length });
     const watermark = cleanWatermark(form.watermark);
-    // What this paper used is what the next one starts with.
-    if (userId) {
-      void savePdfWatermark(userId, watermark);
-      void savePaperStyle(userId, form.style);
-    }
+    // The watermark this paper used is what the next one starts with.
+    saveWatermark(watermark);
     try {
       const pdfs = await createPdfsFor(
         {
@@ -125,7 +133,6 @@ export function MakePdfFlow({
           paper: {
             paperSet: form.paperSet.trim() || '1',
             date: dayKey(form.date),
-            durationMinutes: form.duration || undefined,
             watermark: watermark || undefined,
             style,
           },
@@ -143,14 +150,13 @@ export function MakePdfFlow({
   };
 
   const reset = () => {
-    setStep('select');
+    setStep('class');
     setScope(EMPTY_BANK_SCOPE);
-    setCount(DEFAULT_COUNT);
     setSelected([]);
     setSessions([]);
     setPdfError(null);
     setMade(null);
-    setForm((current) => ({ ...newExamForm(), style: current.style, watermark: current.watermark }));
+    setForm((current) => ({ ...newExamForm(), watermark: current.watermark }));
   };
 
   const startOver = () => {
@@ -165,17 +171,20 @@ export function MakePdfFlow({
   const back = () => {
     if (busy) return;
     setPdfError(null);
-    if (step === 'settings') setStep('select');
+    if (step === 'settings') setStep('format');
+    else if (step === 'format') setStep('questions');
+    else if (step === 'questions') setStep('class');
     else if (step === 'done') reset();
+    else onExit?.();
   };
 
-  // Android's Back button returns from the settings to the questions (keeping what was chosen) instead of leaving the app.
+  // Android's Back button goes one step back (keeping what was chosen) instead of leaving the app.
   const backRef = useRef(back);
   useEffect(() => {
     backRef.current = back;
   });
   useEffect(() => {
-    if (!active || step === 'select') return;
+    if (!active || step === 'class') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       backRef.current();
       return true;
@@ -188,32 +197,49 @@ export function MakePdfFlow({
   return (
     <KeyboardSafeView>
       <StepHeader
-        title={info.title}
-        subtitle={step === 'select' ? undefined : bankSummary(scope)}
+        title={step === 'done' ? 'Paper ready' : 'Make a paper'}
+        subtitle={step === 'done' ? bankSummary(scope) : `Step ${info.index + 1} of ${STEPS} · ${step === 'settings' && kind === 'smart' ? 'Slide settings' : info.name}`}
         step={info.index}
-        steps={2}
-        onBack={step === 'select' || step === 'done' ? undefined : back}
-        onReset={step === 'select' && !busy && (scope.course !== '' || selected.length > 0) ? startOver : undefined}
+        steps={STEPS}
+        onBack={step === 'done' || (step === 'class' && !onExit) ? undefined : back}
+        backLabel={step === 'class' ? 'Back to Papers' : 'Back'}
+        onReset={step !== 'done' && !busy && (scope.course !== '' || selected.length > 0) ? startOver : undefined}
       />
 
-      {step === 'select' ? (
-        <OnePageSelect
-          kind={kind}
-          onKind={setKind}
+      {step === 'class' ? (
+        <PaperClassStep
           scope={scope}
           onScope={setScope}
           sessions={sessions}
           onSessions={next => { setSessions(next); setSelected(selectedQuestions(next)); }}
-          count={count}
+          onNext={() => setStep('questions')}
+          bottomInset={bottomInset}
+        />
+      ) : null}
+
+      {step === 'questions' ? (
+        <PaperQuestionsStep
+          scope={scope}
+          sessions={sessions}
+          onSessions={next => { setSessions(next); setSelected(selectedQuestions(next)); }}
           onContinue={(questions) => {
             setSelected(questions);
-            setStep('settings');
+            setStep('format');
           }}
           bottomInset={bottomInset}
         />
       ) : null}
 
-      {step === 'settings' ? <SubjectReview questions={selected} onEdit={back} /> : null}
+      {/* The summary of what was picked is part of this page and scrolls with it (it used to stay pinned over the settings). */}
+      {step === 'format' ? (
+        <PaperFormatStep
+          kind={kind}
+          onKind={setKind}
+          summary={<SubjectReview questions={selected} onEdit={back} />}
+          onNext={() => setStep('settings')}
+          bottomInset={bottomInset}
+        />
+      ) : null}
 
       {step === 'settings' && kind === 'exam' ? (
         <ExamSettingsStep
@@ -224,14 +250,18 @@ export function MakePdfFlow({
           institute={institute}
           subject={subject}
           questionTotal={selected.length}
+          blocked={subjectBlock}
           stage={stage}
           error={pdfError}
-          onGenerate={(style) => void makeExamPdf(style)}
+          onGenerate={() => void makeExamPdf(DEFAULT_PAPER_STYLE)}
+          onWatermarkSave={saveWatermark}
           bottomInset={bottomInset}
         />
       ) : null}
 
-      {step === 'settings' && kind === 'smart' ? (
+      {step === 'settings' && kind === 'smart' && subjectBlock ? <Notice tone="danger" title="Subjects needed" text={subjectBlock} live /> : null}
+
+      {step === 'settings' && kind === 'smart' && !subjectBlock ? (
         <SmartPdfScreen
           title={titleDefault}
           questions={selected}

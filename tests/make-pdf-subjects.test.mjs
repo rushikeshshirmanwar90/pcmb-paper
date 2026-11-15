@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { describe, test } from 'node:test';
 import ts from 'typescript';
-import { deriveSubjects, subjectCounts, subjectHeader } from '../src/screens/teacher/make-pdf/pdf-subjects.ts';
+import { deriveSubjects, subjectCounts, subjectHeader, unresolvedSubjectCount, unresolvedSubjectMessage } from '../src/screens/teacher/make-pdf/pdf-subjects.ts';
 import * as selection from '../src/screens/teacher/question-selection/model.ts';
 import { EMPTY_BANK_SCOPE } from '../src/screens/teacher/make-pdf/bank-scope.ts';
 
@@ -95,13 +95,14 @@ function harness(path, mocks = {}) {
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     'react-native-gesture-handler': { GestureHandlerRootView: 'GestureHandlerRootView' },
     '@/hooks/use-cache-keys': { useCacheKeys: () => ({ bankOptions: (k) => `bank-options:${k}`, testBatches: 'test-batches' }) },
+    '@/design/haptics': { haptic: { success() {}, warning() {}, select() {}, tap() {} } },
     '@/components/kit': { usePalette: () => ({}), useLoad: () => ({ data: null }), ...names(['Button', 'DetailSheet', 'ErrorView', 'Field', 'Icon', 'Muted', 'Notice']) },
     '@/components/explanation': {}, '@/components/diagrams': {}, '@/components/dropdown-select': { DropdownSelect: 'DropdownSelect' },
     '@/components/multi-select-dropdown': { MultiSelectDropdown: 'MultiSelectDropdown' },
     '@/components/keyboard-safe-view': { KeyboardSafeView: 'KeyboardSafeView' },
     '@/services/pdf-questions': {}, '@/screens/teacher/make-pdf/bank-scope': {}, '@/screens/teacher/make-pdf/model': {},
     '@/screens/teacher/make-pdf/question-preview': {}, '@/screens/teacher/make-pdf/ui': { CountField: 'CountField' },
-    './action-menu': {}, './reorder-list': {}, './question-card': {}, './model': selection, './pdf-subjects': { subjectCounts }, ...mocks,
+    './action-menu': {}, './question-editor': {}, './edit-tip': {}, './reorder-list': {}, './question-card': {}, './model': selection, './pdf-subjects': { subjectCounts, unresolvedSubjectCount, unresolvedSubjectMessage }, ...mocks,
   };
   const req = createRequire(import.meta.url);
   const exports = {};
@@ -135,13 +136,14 @@ describe('removing a subject', () => {
     assert.equal(dropdown.props.showSelectedChips, false);
   });
 
-  test('adding subjects needs no confirmation and spreads the target across them; one, two and three subjects work', () => {
-    for (const [names, targets] of [[['Physics'], [9]], [['Physics', 'Chemistry'], [5, 4]], [['Physics', 'Chemistry', 'Mathematics'], [3, 3, 3]]]) {
+  test('adding subjects needs no confirmation and starts each empty, with no numbers pre-filled; one, two and three subjects work', () => {
+    for (const names of [['Physics'], ['Physics', 'Chemistry'], ['Physics', 'Chemistry', 'Mathematics']]) {
       const { confirms, changes, dropdown } = setup([]);
       dropdown.props.onSelect(names);
       assert.equal(confirms.length, 0);
       assert.deepEqual(changes[0].map(s => s.subject), names);
-      assert.deepEqual(changes[0].map(s => s.target), targets);
+      assert.deepEqual(changes[0].map(s => s.questions.length), names.map(() => 0));
+      assert.ok(changes[0].every(s => !('target' in s)));
     }
   });
 
@@ -182,7 +184,7 @@ describe('removing a subject', () => {
 describe('final review', () => {
   const questions = [...Array.from({ length: 20 }, (_, i) => q('Physics', i)), ...Array.from({ length: 15 }, (_, i) => q('Chemistry', i)), ...Array.from({ length: 15 }, (_, i) => q('Mathematics', i))];
 
-  test('lists each subject with its count and the total, read-only, with a compact Edit', () => {
+  test('lists each subject with its count and the total, read-only, with a compact Change', () => {
     const h = harness('src/screens/teacher/make-pdf/subject-review.tsx');
     let edited = 0;
     const tree = h.render(h.exports.SubjectReview, { questions, onEdit: () => { edited++; } });
@@ -190,7 +192,7 @@ describe('final review', () => {
     for (const line of ['Physics', '20 Questions', 'Chemistry', 'Mathematics', '15 Questions', 'Total', '50 Questions']) assert.ok(all.includes(line), line);
     assert.equal(nodes(tree).filter(n => n.type === 'Pressable').length, 1, 'Edit is the only action');
     const edit = find(tree, 'Pressable');
-    assert.equal(edit.props.accessibilityLabel, 'Edit subjects and questions');
+    assert.equal(edit.props.accessibilityLabel, 'Change the subjects and questions');
     edit.props.onPress();
     assert.equal(edited, 1);
   });

@@ -31,6 +31,7 @@ import {
   useLoad,
   usePalette,
 } from '@/components/kit';
+import { SpringPressable } from '@/components/spring-pressable';
 import { SubjectChips } from '@/components/subject-chips';
 import { SkeletonCard, StaleNotice } from '@/components/states';
 import { PROGRAM_LABELS, SCHOOL_STANDARDS, programOf, questionBankOf, type SchoolStandard, type SchoolSubject } from '@/constants/school';
@@ -41,7 +42,6 @@ import { pickerQuestions, stepBack } from '@/screens/teacher/test-questions';
 import { TestEditSelection } from '@/screens/teacher/question-selection/test-edit-selection';
 import {
   FILTER_LABELS,
-  STATUS_FILTER,
   STATUS_WORDS,
   TEST_FILTERS,
   durationProblem,
@@ -79,7 +79,6 @@ export function TeacherTestsScreen() {
   // The status filters below only sort what's loaded: switching them sends no request.
   const testsKey = keys.tests(batchFilter === ALL ? undefined : batchFilter);
   const { data, error, loading, refreshing, refresh, reload } = useLoad(() => schoolApi.tests(batchFilter === ALL ? undefined : batchFilter), [batchFilter, version, testsKey], { cacheKey: testsKey });
-  const [wizard, setWizard] = useState<{ kind: 'new' } | { kind: 'edit'; test: TestSummary; questions: TestQuestionCopy[] } | null>(null);
   const router = useRouter();
   const openTest = useCallback((id: string) => router.push({ pathname: '/test/[testId]', params: { testId: id } } as Href), [router]);
   const batches = overview.data?.batches ?? [];
@@ -89,7 +88,7 @@ export function TeacherTestsScreen() {
 
   return (
     <Screen title="Tests" subtitle="Create tests, monitor students and manage access" onRefresh={refresh} refreshing={refreshing}>
-      <Button label="Create Test" icon={{ ios: 'plus', android: 'add' }} onPress={() => router.push('/create-test' as Href)} />
+      <Button label="Create test" icon={{ ios: 'plus', android: 'add' }} onPress={() => router.push('/create-test' as Href)} />
       {batches.length > 1 ? (
         <DropdownSelect
           label="Filter by batch"
@@ -106,23 +105,23 @@ export function TeacherTestsScreen() {
             const selected = value === filter;
             const count = counts ? counts[value] : undefined;
             return (
-              <Pressable
+              <SpringPressable
                 key={value}
+                pressedScale={0.96}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 accessibilityLabel={count === undefined ? FILTER_LABELS[value] : `${FILTER_LABELS[value]}, ${count}`}
                 onPress={() => setFilter(value)}
-                style={({ pressed }) => [
+                style={[
                   styles.statusChip,
                   { backgroundColor: selected ? palette.primarySoft : palette.card, borderColor: selected ? palette.primary : palette.border },
-                  pressed && styles.pressed,
                 ]}
               >
                 <Text style={[styles.statusLabel, { color: selected ? palette.primaryInk : palette.foreground, fontWeight: selected ? '700' : '500' }]}>
                   {FILTER_LABELS[value]}
                 </Text>
                 {count !== undefined ? <Text style={[styles.statusCount, { color: selected ? palette.primaryInk : palette.mutedForeground }]}>{count}</Text> : null}
-              </Pressable>
+              </SpringPressable>
             );
           })}
         </View>
@@ -149,23 +148,6 @@ export function TeacherTestsScreen() {
         </View>
       )}
 
-      {wizard ? (
-        <TestWizard
-          key={wizard.kind === 'edit' ? wizard.test.id : 'new'}
-          edit={wizard.kind === 'edit' ? wizard : null}
-          batches={batches}
-          onClose={() => setWizard(null)}
-          onView={(id) => {
-            setWizard(null);
-            openTest(id);
-          }}
-          onManage={(status) => {
-            setWizard(null);
-            setFilter(STATUS_FILTER[status]);
-          }}
-        />
-      ) : null}
-
     </Screen>
   );
 }
@@ -185,11 +167,11 @@ const TestCard = memo(function TestCard({ test: t, onOpen }: { test: TestSummary
   const onPress = () => onOpen(t.id);
   const badge = STATUS_WORDS[t.status];
   return (
-    <Pressable
+    <SpringPressable
       accessibilityRole="button"
       accessibilityLabel={`${t.title}, ${badge.label}. ${(t.batches ?? [t.batch]).map(b => b.name).join(', ')}. ${scheduleLine(t)}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.testCard, { backgroundColor: palette.card, borderColor: palette.border }, pressed && styles.pressed]}
+      style={[styles.testCard, { backgroundColor: palette.card, borderColor: palette.border }]}
     >
       <View style={styles.cardTop}>
         <Text style={[styles.cardTitle, { color: palette.foreground }]} numberOfLines={3}>
@@ -201,13 +183,13 @@ const TestCard = memo(function TestCard({ test: t, onOpen }: { test: TestSummary
         {(t.batches ?? [t.batch]).map(b => b.name).join(', ')}
       </Text>
       <SubjectChips subjects={t.subject} />
-      <Text style={[styles.cardLine, { color: palette.mutedForeground }]} numberOfLines={1}>
-        {t.questionCount} Q · {t.maxScore} marks · {t.durationMinutes} min
+      <Text style={[styles.cardLine, styles.cardMeta, { color: palette.mutedForeground }]} numberOfLines={1}>
+        {t.questionCount} questions · {t.maxScore} marks · {t.durationMinutes} min
       </Text>
       <Text style={[styles.cardLine, { color: palette.mutedForeground }]} numberOfLines={2}>
         {scheduleLine(t)}
       </Text>
-    </Pressable>
+    </SpringPressable>
   );
 });
 
@@ -491,8 +473,8 @@ export function TestWizard({
             <Segmented
               label="When it opens"
               options={[
-                { value: 'now', label: 'Start Now' },
-                { value: 'later', label: 'Schedule for Later' },
+                { value: 'now', label: 'Open now' },
+                { value: 'later', label: 'Schedule' },
               ]}
               value={mode}
               onChange={(m) => {
@@ -527,7 +509,7 @@ export function TestWizard({
               <View style={styles.row}>
                 <Button label="Back" variant="secondary" onPress={back} style={styles.flex} disabled={submitting} />
                 <Button
-                  label={edit ? 'Save changes' : mode === 'now' ? 'Publish Now' : 'Schedule Test'}
+                  label={edit ? 'Save changes' : mode === 'now' ? 'Publish test' : 'Schedule test'}
                   onPress={publish}
                   loading={submitting}
                   style={styles.flex2}
@@ -563,8 +545,8 @@ export function TestWizard({
           <WizardPage
             footer={
               <View style={styles.row}>
-                <Button label="View Test" variant="secondary" onPress={() => onView(saved.id)} style={styles.flex} />
-                <Button label="Manage Tests" onPress={() => onManage(saved.status)} style={styles.flex} />
+                <Button label="Back to tests" variant="secondary" onPress={() => onManage(saved.status)} style={styles.flex} />
+                <Button label="View test" onPress={() => onView(saved.id)} style={styles.flex} />
               </View>
             }
           >
@@ -573,7 +555,7 @@ export function TestWizard({
                 <Icon name={{ ios: 'checkmark', android: 'check' }} color={palette.successInk} size={30} />
               </View>
               <Text accessibilityRole="header" style={[styles.doneTitle, { color: palette.foreground }]}>
-                {saved.status === 'scheduled' ? 'TEST SCHEDULED SUCCESSFULLY' : 'TEST PUBLISHED SUCCESSFULLY'}
+                {edit ? 'Changes saved' : saved.status === 'scheduled' ? 'Your test is scheduled' : 'Your test is open'}
               </Text>
             </View>
             <Card>
@@ -669,10 +651,11 @@ const styles = StyleSheet.create({
   listCard: { paddingVertical: 0 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   pressed: { opacity: 0.8 },
-  testCard: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 4 },
+  testCard: { borderWidth: 1, borderRadius: 18, padding: 16, gap: 6 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  cardTitle: { flex: 1, fontSize: 16, fontWeight: '700' },
-  cardLine: { fontSize: 13 },
+  cardTitle: { flex: 1, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  cardMeta: { fontVariant: ['tabular-nums'] },
+  cardLine: { fontSize: 14, lineHeight: 19 },
   wizardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
   wizardTitle: { fontSize: 18, fontWeight: '700' },
   headerBtn: { padding: 4 },
@@ -685,5 +668,5 @@ const styles = StyleSheet.create({
   previewOptionKey: { width: 16, fontSize: 13, fontWeight: '600' },
   doneHead: { alignItems: 'center', gap: 12, paddingVertical: 12 },
   doneIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  doneTitle: { fontSize: 17, fontWeight: '800', letterSpacing: 0.4, textAlign: 'center' },
+  doneTitle: { fontSize: 20, fontWeight: '700', textAlign: 'center' },
 });
