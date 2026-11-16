@@ -1,0 +1,67 @@
+appId: host.exp.exponent
+name: Student companion scenario acceptance
+---
+- openLink: exp://127.0.0.1:8081/--/ai-learning/students
+- scrollUntilVisible:
+    element: Use demo 3
+    direction: DOWN
+    timeout: 15000
+- tapOn: Use demo 3
+- extendedWaitUntil:
+    visible: 'Your recent work is paying off.*'
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/improving-home
+- scrollUntilVisible:
+    element: My Progress
+    direction: DOWN
+    timeout: 20000
+- tapOn: My Progress
+- extendedWaitUntil:
+    visible: 'Physics is improving.*'
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/improving-progress
+- tapOn: View Physics
+- assertVisible: Physics
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/subject-physics
+- openLink: exp://127.0.0.1:8081/--/ai-learning/students
+- scrollUntilVisible:
+    element: Use demo 4
+    direction: DOWN
+    timeout: 20000
+- tapOn: Use demo 4
+- extendedWaitUntil:
+    visible: 'Take it one topic at a time.*'
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/declining-home
+- openLink: exp://127.0.0.1:8081/--/ai-learning/history
+- scrollUntilVisible:
+    element: 'Chemistry has dipped.*'
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/declining-chemistry
+- openLink: exp://127.0.0.1:8081/--/ai-learning/students
+- scrollUntilVisible:
+    element: Use demo 10
+    direction: DOWN
+    timeout: 30000
+- tapOn: Use demo 10
+- extendedWaitUntil:
+    visible: Preview a Quick Assessment
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/starting-point
+- tapOn: Preview a Quick Assessment
+- extendedWaitUntil:
+    visible: Saved demo question
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/diagnostic-preview
+- openLink: exp://127.0.0.1:8081/--/ai-learning/subject?subject=Chemistry
+- extendedWaitUntil:
+    visible: 'No assessments in this subject yet.*'
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/unattempted-chemistry
+- openLink: exp://127.0.0.1:8081/--/ai-learning/topic?cell=unavailable
+- extendedWaitUntil:
+    visible: 'This topic is not in the selected student.*'
+    timeout: 30000
+- tapOn: Open My Study Roadmap
+- assertVisible: '.*study plan'

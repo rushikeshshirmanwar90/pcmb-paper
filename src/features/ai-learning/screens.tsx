@@ -1,93 +1,270 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, type ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Card } from '@/components/kit';
-import { type Area, type History, type Mistake, type Profile, type Recommendation, type Student } from './api';
-import { useLab, useStudent } from './state';
-import { Action, AreaCard, Copy, Empty, Evidence, Failure, Loading, Meter, openTopic, Page, percent } from './ui';
+import { MathText } from '@/components/math-text';
+import { type SchoolSubject } from '@/constants/school';
+import { assessmentHref, practiceSessionHref, practiceSubjectHref } from '@/screens/student/practice/practice-links';
+import { SandboxPractice } from './sandbox-practice';
+import { labExplain, type ExplainMode, type Explanation, type Activity, type Companion, type Diagnostic, type Mistake, type Profile, type Student, type StudyArea, type StudyStep } from './api';
+import { useCompanion, useLab, useResume, useStudent } from './state';
+import { resolveArea } from './navigation';
+import { Action, Copy, Empty, Failure, Label, Loading, Meter, openTopic, Page, QuickLink, StudyCard } from './ui';
 
-const views = [
-  ['profile', 'Learning profile'], ['weak-areas', 'Weak areas'],
-  ['recommendations', 'Priority recommendations'], ['mistakes', 'Mistake notebook'], ['history', 'Performance history'],
-] as const;
-
-export function HomeScreen() {
+function openAssessment(p: Companion, area?: StudyArea) {
+  if (p.student.synthetic) {
+    router.push({ pathname: '/ai-learning/practice', params: { cell: area?.key || p.priorities[0]?.key, mode: 'assessment' } });
+  } else if (p.subjects.length) {
+    router.push(assessmentHref({ kind: 'build', subject: (area?.subject || p.subjects[0].subject) as SchoolSubject, preset: null }));
+  }
+}
+function StartingPoint({ p }: { p: Companion }) {
+  if (!p.subjects.length) return <Card><Copy title>Your study companion</Copy><Copy>Study plans are available for JEE and NEET profiles.</Copy><Action label="Back to TuitionApp" onPress={() => router.replace('/')} /></Card>;
+  const intro = <><Label>YOUR NEXT STEP</Label><Copy title>Let’s find your starting point.</Copy><Copy>A short self assessment helps us find what to revise and what you already understand.</Copy></>;
+  if (p.student.synthetic) return <Card>{intro}<Action primary label="Preview a Quick Assessment" onPress={() => openAssessment(p)} /><Copy muted>This demo previews saved questions. Sign in to take and save your own assessment.</Copy></Card>;
+  return <Card>{intro}<DiagnosticChoices p={p} /></Card>;
+}
+// Offers only subjects whose existing question bank can fill a Self Assessment.
+function DiagnosticChoices({ p }: { p: Companion }) {
   const { studentId } = useStudent();
-  const { data: p, error, retry } = useLab<Profile>(`students/${studentId}/profile`);
-  return <Page title="AI Learning"><Copy title>Your learning overview</Copy><Copy>Explore evidence, choose a learning target and plan revision.</Copy>
-    <View style={{ gap: 8 }}>{views.map(([path,label]) => <Action key={path} label={label} onPress={() => router.push(`/ai-learning/${path}`)} />)}</View>
+  const { data, error, retry } = useLab<Diagnostic>(`students/${studentId}/diagnostic`);
+  if (error) return <Failure error={error} retry={retry} />;
+  if (!data) return <Loading />;
+  const ready = data.subjects.filter(s => s.ready), waiting = data.subjects.filter(s => !s.ready);
+  const start = (subject: string) => router.push(assessmentHref({ kind: 'build', subject: subject as SchoolSubject, preset: null }));
+  return <>
+    {ready[0] ? <Action primary label="Take a Quick Assessment" onPress={() => start(ready[0].subject)} /> : <Copy>There are not enough practice questions for your class to build a quick assessment yet. Check back soon, or use your class notes meanwhile.</Copy>}
+    {ready[0] && <Copy muted>Starts with {ready[0].subject}. You can assess your other subjects afterwards.</Copy>}
+    {ready.slice(1).map(s => <Action key={s.subject} label={`Assess ${s.subject}`} onPress={() => start(s.subject)} />)}
+    {!!waiting.length && !!ready.length && <Copy muted>Not enough questions yet for {waiting.map(s => s.subject).join(', ')}. These are not marked as weak.</Copy>}
+  </>;
+}
+function Resume({ p }: { p: Companion }) {
+  const { cell } = useResume(p.student);
+  const area = resolveArea(p.areas, cell || undefined);
+  return area ? <Card><Label>CONTINUE WHERE YOU LEFT OFF</Label><Copy>{area.title}</Copy><Copy muted>Your last opened topic. Progress updates after you submit answers.</Copy><Action label="Resume Learning" onPress={() => openTopic(area)} /></Card> : null;
+}
+export function HomeScreen() {
+  const { data: p, error, retry } = useCompanion(true);
+  return <Page title="Your Study Plan" retry={retry}>
     {error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : <>
-      <Card><Copy title>Overall mastery</Copy><Meter label="Correct / all markable questions" value={p.summary.mastery} /><Evidence stats={p.summary} /></Card>
-      <Card><Copy title>Preparation progress</Copy><Meter label="Mapped areas encountered" value={p.coverage.total ? Math.round(p.coverage.encountered / p.coverage.total * 100) : null} /><Copy>{p.coverage.sufficientEvidence} of {p.coverage.total} mapped areas have sufficient evidence.</Copy><Copy>Scope: {p.coverage.scope}. This is not exam readiness.</Copy></Card>
-      <AreaSummary title="Strong areas" areas={p.strongAreas} empty="No areas meet the strong evidence threshold yet." />
-      <AreaSummary title="Weak areas" areas={p.weakAreas} empty="No evidence-supported weak areas." />
-      <AreaSummary title="Not studied" areas={p.notStudiedAreas} empty="All mapped areas have some assessment evidence." />
-      <AreaSummary title="Needs diagnosis" areas={p.needsDiagnosisAreas} empty="No mapped areas need additional diagnostic evidence." />
-      <Copy title>Priority recommendations</Copy><Recommendations rows={p.recommendations.slice(0,3)} />
-      <Copy title>Revision suggestions</Copy><Recommendations rows={p.revisionRecommendations.slice(0,3)} empty="No revision suggestions are due from the current evidence." />
+      <Copy muted>{p.exam || 'Your exam'} · Class {p.student.standard}</Copy>
+      {!p.starting && <Copy>{p.message}</Copy>}
+      {p.starting ? <StartingPoint p={p} /> : p.priorities[0] && <StudyCard area={p.priorities[0]} primary />}
+      <Action label="My Study Roadmap" onPress={() => router.push('/ai-learning/recommendations')} />
+      <Copy title>{p.starting ? 'Topics to assess' : 'More topics to work on'}</Copy>
+      {p.priorities.length ? p.priorities.slice(p.starting ? 0 : 1).map((area, i) => <View key={area.key} style={{ gap: 6 }}><Label>{i + (p.starting ? 1 : 2)}. {area.priority.toUpperCase()}</Label><Copy>{area.subject} · {area.title}</Copy><Action label={`Study ${area.title}`} onPress={() => openTopic(area)} /></View>) : <Copy>Your next assessment will help us suggest specific topics.</Copy>}
+      <Copy title>Your progress</Copy><Copy>{p.trend}</Copy>
+      {p.subjects.filter(s => s.strengths.length).slice(0, 2).map(s => <Copy key={s.subject}>Doing well in {s.subject}: {s.strengths.slice(0, 2).join(', ')}.</Copy>)}
+      <Copy title>Quick actions</Copy>
+      <QuickLink label="Practice Questions" icon="edit_note" onPress={() => router.push('/ai-learning/practice')} />
+      <QuickLink label="Review Mistakes" icon="history" onPress={() => router.push('/ai-learning/mistakes')} />
+      <QuickLink label="My Progress" icon="trending_up" onPress={() => router.push('/ai-learning/history')} />
+      <QuickLink label="My Subjects" icon="menu_book" onPress={() => router.push('/ai-learning/profile')} />
+      <Resume p={p} />
     </>}
   </Page>;
 }
-function AreaSummary({ title, areas, empty }: { title: string; areas: Area[]; empty: string }) {
-  return <><Copy title>{title} · {areas.length}</Copy>{areas.length ? areas.map(area => <AreaCard key={area.key} area={area} />) : <Empty message={empty} />}</>;
-}
 export function StudentsScreen() {
-  const { studentId, select } = useStudent();
+  const { studentId, select, canSwitch, signedIn } = useStudent();
+  return canSwitch ? <DemoStudents selected={studentId} select={select} signedIn={signedIn} /> : <Page title="Your Study Plan"><Empty message="Your learning profile uses your own assessments." /></Page>;
+}
+function DemoStudents({ selected, select, signedIn }: { selected: string; select: (id: string) => void; signedIn: boolean }) {
   const { data, error, retry } = useLab<{ students: Student[] }>('students');
-  return <Page title="Synthetic students"><Copy>Development demonstrations only. These profiles are authored synthetic scenarios, not real students.</Copy>
-    {error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : !data.students.length ? <Empty message="No synthetic profiles are available. Run the lab seed." /> : data.students.map(s => <Card key={s.studentId}><Copy title>{s.studentId}{studentId === s.studentId ? ' · Selected' : ''}</Copy><Copy>Class {s.standard} · {s.scenario} scenario</Copy><Copy>{s.examVersion.includes('jee') ? 'JEE Main' : 'NEET UG'} · Synthetic profile</Copy><Action label={`Use ${s.studentId}`} onPress={() => { select(s.studentId); router.replace('/ai-learning'); }} /></Card>)}
+  return <Page title="Demo Students"><Copy>Development only. These ten saved profiles use synthetic assessment history.</Copy>
+    {signedIn && <Card><Copy title>My own profile</Copy><Copy>{selected === 'me' ? 'Selected · your real assessments' : 'Use your real assessments.'}</Copy><Action label="Use my own profile" onPress={() => { select('me'); router.replace('/ai-learning'); }} /></Card>}
+    {error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : data.students.map((s, i) => <Card key={s.studentId}><Copy title>{i + 1}. {s.scenario === 'insufficient' ? 'Finding a starting point' : s.scenario[0].toUpperCase() + s.scenario.slice(1)} · {s.examVersion.includes('jee') ? 'JEE' : 'NEET'}</Copy><Copy>Class {s.standard}{selected === s.studentId ? ' · Selected' : ''}</Copy><Action label={`Use demo ${i + 1}`} onPress={() => { select(s.studentId); router.replace('/ai-learning'); }} /></Card>)}
   </Page>;
 }
-export function ProfileScreen() {
-  const { studentId } = useStudent();
-  const { data: p, error, retry } = useLab<Profile>(`students/${studentId}/profile`);
-  return <Page title="Learning profile">{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : <>
-    <Card><Copy title>Historical improvement</Copy><Evidence stats={p.summary} /><Copy>Trend compares recent 14-day evidence with earlier sessions. Both windows require independent evidence.</Copy></Card>
-    <AreaSummary title="Subjects" areas={p.subjects} empty="No mapped subjects." />
-    <AreaSummary title="Topics" areas={p.topics} empty="No mapped topics." />
-    <Copy>Topic mastery aggregates its subtopics; open a topic to inspect its individual subtopics.</Copy>
-    <AreaSummary title="Subtopic mastery" areas={p.subtopics} empty="No mapped subtopics." />
-  </>}</Page>;
-}
-export function WeakScreen() {
-  const { studentId } = useStudent();
-  const { data, error, retry } = useLab<{ weak: Area[] }>(`students/${studentId}/areas`);
-  return <Page title="Weak areas"><Copy>Only areas with sufficient attempted-answer evidence and accuracy below 40% appear here. Missing evidence is never treated as weakness.</Copy>{error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : data.weak.length ? data.weak.map(area => <AreaCard key={area.key} area={area} why />) : <Empty message="No supported weak areas. Check the learning profile for Not Studied or Needs Diagnosis areas." />}</Page>;
-}
-function Recommendations({ rows, empty = 'No mapped recommendations are available.' }: { rows: Recommendation[]; empty?: string }) {
-  return rows.length ? <>{rows.map((r,i) => <Card key={r.key}><Copy title>{i+1}. {r.subtopic}</Copy><Copy>{r.priority.toUpperCase()} · Priority score {r.score} · {r.subject}</Copy><Copy>{r.topic} · Accuracy: {percent(r.accuracy)}</Copy><Copy>{r.reason}</Copy><Copy>Suggested action: {r.action}</Copy><Copy>Question-bank availability: {r.bankAvailability}. Mapping is provisional.</Copy><Action label="Open learning target" onPress={() => openTopic(r)} /></Card>)}</> : <Empty message={empty} />;
+function runStep(step: StudyStep, p: Companion) {
+  if (step.kind === 'mistakes') return router.push({ pathname: '/ai-learning/mistakes', params: { cell: step.cell || undefined } });
+  const area = resolveArea(p.areas, step.cell || undefined);
+  if (step.kind === 'assessment') {
+    if (area) return router.push({ pathname: '/ai-learning/practice', params: { cell: area.key, mode: 'assessment' } });
+    return openAssessment(p);
+  }
+  if (area) openTopic(area);
 }
 export function RecommendationsScreen() {
-  const { studentId } = useStudent();
-  const { data, error, retry } = useLab<Recommendation[]>(`students/${studentId}/recommendations`);
-  return <Page title="Priority recommendations"><Copy>Ranked from supported evidence and editorial prerequisite importance. Diagnostic and first-learning actions are labelled separately.</Copy>{error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : <Recommendations rows={data} />}</Page>;
+  const { data: p, error, retry } = useCompanion(true);
+  return <Page title="My Study Roadmap" retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : <>
+    <Copy title>Today’s study plan</Copy><Copy>{p.starting ? 'Start with a check of your understanding. There is no weak-topic label until we have enough answers.' : 'Work through one step at a time. Your next assessment helps refresh this plan.'}</Copy>
+    {p.roadmap.map((step, i) => <Card key={step.id}><Label>STEP {i + 1} · {step.label.toUpperCase()}</Label><Copy title>{step.title}</Copy><Copy>{step.reason}</Copy><Action label={step.action} primary={i === 0} onPress={() => runStep(step, p)} /></Card>)}
+    <Resume p={p} />
+  </>}</Page>;
+}
+export function ProfileScreen() {
+  const { data: p, error, retry } = useCompanion();
+  return <Page title="My Subjects" retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : <>
+    <Copy>{p.exam} preparation · Class {p.student.standard}</Copy>
+    {p.subjects.map(s => <Card key={s.subject}><Copy title>{s.subject}</Copy><Copy>{s.hasEvidence ? s.trend : `No ${s.subject} assessment history yet. Let's find your starting point.`}</Copy>
+      <Copy>Doing well: {s.strengths.slice(0, 2).join(', ') || 'More answers will help identify your strengths.'}</Copy>
+      <Copy>Needs attention: {s.attention.slice(0, 2).join(', ') || 'No supported attention areas yet.'}</Copy>
+      <Action label={`View ${s.subject}`} onPress={() => router.push({ pathname: '/ai-learning/subject', params: { subject: s.subject } })} />
+    </Card>)}
+  </>}</Page>;
+}
+export function SubjectScreen() {
+  const { subject } = useLocalSearchParams<{ subject?: string }>();
+  const { data: p, error, retry } = useCompanion(true);
+  const overview = p?.subjects.find(s => s.subject === subject);
+  const areas = p?.areas.filter(a => a.subject === subject && !a.foundation) || [];
+  const foundations = p?.areas.filter(a => a.subject === subject && a.foundation) || [];
+  return <Page title={overview?.subject || 'Your subject'} retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : !overview ? <Empty message="Choose a subject from your exam's study plan." /> : <>
+    <Copy>{overview.trend}</Copy>
+    {!overview.hasEvidence && <Copy>No assessments in this subject yet. This does not mean you are weak in it.</Copy>}
+    {overview.next ? <StudyCard area={resolveArea(p.areas, overview.next)!} primary /> : <><Copy>No assessments in this subject yet. This does not mean you are weak in it.</Copy>{!p.student.synthetic && <Action primary label={`Assess ${overview.subject}`} onPress={() => router.push(assessmentHref({ kind: 'build', subject: overview.subject as SchoolSubject, preset: null }))} />}</>}
+    <Copy title>Doing well</Copy><Copy>{overview.strengths.join(', ') || 'Keep practising; strengths appear when there is enough evidence.'}</Copy>
+    <Copy title>Topics that need attention</Copy>
+    {areas.filter(a => ['Focus first', 'Practice next'].includes(a.priority)).map(a => <StudyCard key={a.key} area={a} />)}
+    {!overview.attention.length && <Copy>No topics currently have enough evidence to need extra attention.</Copy>}
+    <Copy title>Not yet studied</Copy><Copy>{overview.unattempted.join(', ') || 'No unattempted topics are listed in your current learning profile.'}</Copy>
+    <Copy muted>This profile covers the topics available in your learning history, not the complete exam syllabus.</Copy>
+    {areas.filter(a => ['Needs assessment', 'Not yet studied'].includes(a.priority)).map(a => <StudyCard key={a.key} area={a} />)}
+    {!!foundations.length && <><Copy title>Class 11 revision</Copy><Copy>Earlier-class answers are kept separate from your Class 12 progress.</Copy>{foundations.map(a => <StudyCard key={a.key} area={a} />)}</>}
+    {!p.student.synthetic && <Action label="Browse subject practice" onPress={() => router.push(practiceSubjectHref(overview.subject as SchoolSubject))} />}
+  </>}</Page>;
+}
+function AreasScreen({ strong = false }: { strong?: boolean }) {
+  const { data: p, error, retry } = useCompanion(true);
+  const areas = p?.areas.filter(a => strong ? a.level === 'Doing well' : ['Focus first', 'Practice next'].includes(a.priority)) || [];
+  return <Page title={strong ? 'Doing Well' : 'Topics That Need Attention'} retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : areas.length ? areas.map(a => <StudyCard key={a.key} area={a} />) : <><Empty message={strong ? 'More assessment answers will help identify your strengths.' : 'No topics have enough evidence to need extra attention. Unattempted topics are not treated as weak.'} />{p.starting && <StartingPoint p={p} />}</>}</Page>;
+}
+export function WeakScreen() { return <AreasScreen />; }
+export function StrongScreen() { return <AreasScreen strong />; }
+function MistakeCard({ m, area }: { m: Mistake; area: StudyArea }) {
+  const [expanded, setExpanded] = useState(false);
+  return <Card><Label>{m.repeatedQuestions.length ? 'REPEATED MISTAKES' : 'REVIEW THIS TOPIC'}</Label><Copy title>{area.title}</Copy><Copy muted>{area.subject} · {area.chapter}</Copy>
+    <Copy>{m.repeatedQuestions.length ? 'Some questions were missed more than once. Review your steps and compare them with your notes.' : 'You missed questions here. Revisit the concept and try again.'}</Copy>
+    <Action label={expanded ? 'Hide questions' : 'Review missed questions'} onPress={() => setExpanded(v => !v)} />
+    {expanded && m.attempts.slice(-5).reverse().map((a,i) => <View key={`${a.at}:${i}`} style={{ gap: 6 }}><Label>{new Date(a.at).toLocaleDateString()}</Label><MathText text={a.questionText || 'Question text is unavailable for this saved attempt.'} /><Copy muted>Your saved answer: {a.selected || 'Not recorded'}</Copy></View>)}
+    {expanded && <Copy muted>These are saved incorrect attempts. They do not tell us exactly which concept you misunderstood.</Copy>}
+    <Action label="Revise related topic" onPress={() => openTopic(area)} />
+  </Card>;
 }
 export function MistakesScreen() {
+  const { cell } = useLocalSearchParams<{ cell?: string }>();
   const { studentId } = useStudent();
+  const plan = useCompanion();
   const { data, error, retry } = useLab<Mistake[]>(`students/${studentId}/mistakes`);
-  return <Page title="Mistake notebook"><Copy>Incorrect answers indicate revision targets. A misconception has not been diagnosed.</Copy>{error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : !data.length ? <Empty message="No incorrect attempts were recorded for this student." /> : data.map(m => <Card key={m.key}><Copy title>{m.subtopic}</Copy><Copy>{m.subject} · {m.topic}</Copy><Copy>{m.incorrect} incorrect attempts · {m.repeatedQuestions.length} repeatedly missed questions</Copy>{m.repeatedQuestions.map((q,i) => <Copy key={q.sourceId}>Question {i+1}: missed in {q.count} sessions · {m.attempts.find(a => a.sourceId === q.sourceId)?.questionText}</Copy>)}<Copy>Recent incorrect attempts</Copy>{m.attempts.slice(-5).reverse().map((a,i) => <Copy key={`${a.sourceId}:${a.at}:${i}`}>{new Date(a.at).toLocaleDateString()} · {a.questionText} · Your answer: {a.selected}</Copy>)}<Copy>Suggested revision target: {m.subtopic}. {m.category}.</Copy><Action label="Revise related topic" onPress={() => openTopic(m)} /></Card>)}</Page>;
+  const rows = (data || []).filter(m => (!cell || m.key === cell) && resolveArea(plan.data?.areas || [], m.key)).sort((a,b) => b.repeatedQuestions.length - a.repeatedQuestions.length);
+  return <Page title="My Mistakes" retry={retry}>{error || plan.error ? <Failure error={error || plan.error!} retry={() => { retry(); plan.retry(); }} /> : !data || !plan.data ? <Loading /> : <>
+    <Copy>Use each mistake to choose what to revise next. Only answers you are allowed to review appear here.</Copy>
+    {rows.length ? rows.map(m => <MistakeCard key={m.key} m={m} area={resolveArea(plan.data!.areas, m.key)!} />) : <Empty message="No incorrect answers are recorded for these topics. Your next assessments will help fill this notebook." />}
+    <Action label="My Study Roadmap" onPress={() => router.push('/ai-learning/recommendations')} />
+  </>}</Page>;
 }
 export function HistoryScreen() {
-  const { studentId } = useStudent();
-  const { data, error, retry } = useLab<History[]>(`students/${studentId}/history`);
-  const { data: p, error: summaryError, retry: retrySummary } = useLab<Profile>(`students/${studentId}/profile`);
-  return <Page title="Performance history"><Copy>Accuracy over time · each bar represents a submitted assessment. Values and dates remain readable without relying on colour.</Copy>
-    {p ? <Card><Copy title>Overall direction: {p.summary.trend}</Copy><Copy>Recent versus historical change: {p.summary.improvement == null ? 'Insufficient evidence' : `${p.summary.improvement} percentage points`}. Improving ≥15, declining ≤−15, otherwise stable.</Copy></Card> : summaryError ? <Failure error={summaryError} retry={retrySummary} /> : <Loading />}
-    {error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : !data.length ? <Empty message="No submitted history is available yet." /> : data.map(h => <Card key={h.assessmentId}><Meter label={new Date(h.at).toLocaleDateString()} value={h.accuracy} /><Copy>{h.attempted} attempts · mastery {percent(h.mastery)} · {h.skipped} skipped</Copy></Card>)}
-  </Page>;
+  const { data: p, error, retry } = useCompanion(true);
+  return <Page title="Your Progress" retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : <>
+    <Copy title>{p.message}</Copy><Copy>{p.trend}</Copy>
+    {p.subjects.map(s => <Card key={s.subject}><Copy title>{s.subject}</Copy><Copy>{s.trend}</Copy>{!!s.strengths.length && <Copy>Doing well: {s.strengths.join(', ')}</Copy>}{!!s.attention.length && <Copy>Next to work on: {s.attention.join(', ')}</Copy>}<Action label={`View ${s.subject}`} onPress={() => router.push({ pathname: '/ai-learning/subject', params: { subject: s.subject } })} /></Card>)}
+    <Copy title>Recent assessments</Copy>{p.recent.length ? p.recent.map((h,i) => <Copy key={i}>{new Date(h.at).toLocaleDateString()} · {h.text}</Copy>) : <Copy>No submitted assessments yet.</Copy>}
+    <Action label="Topics That Need Attention" onPress={() => router.push('/ai-learning/weak-areas')} />
+    <Action label="What I’m Doing Well In" onPress={() => router.push('/ai-learning/strong-areas')} />
+    <Action label="Detailed Analysis" onPress={() => router.push('/ai-learning/analysis')} />
+    <Action primary label="My Study Roadmap" onPress={() => router.push('/ai-learning/recommendations')} />
+  </>}</Page>;
 }
-export function TopicScreen() {
-  const params = useLocalSearchParams<{ cell?: string }>();
+export function AnalysisScreen() {
   const { studentId } = useStudent();
   const { data: p, error, retry } = useLab<Profile>(`students/${studentId}/profile`);
-  // Resolve the exact scoped identity against the current student's profile.
-  const leaf = p?.subtopics.find(a => a.key === params.cell);
-  const topic = p?.topics.find(a => a.key === params.cell);
-  const area = leaf || topic;
-  const siblings = p?.subtopics.filter(a => topic ? a.key.startsWith(topic.key.slice(0,-1) + ',') : a.key === leaf?.key) ?? [];
-  return <Page title="Topic detail">{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : !area ? <Empty message="This topic is unavailable for the selected student's exam and class. Open a target from their learning profile." /> : <>
-    <Card><Copy title>{area.subtopic || area.topic}</Copy><Copy>{area.subject} · {area.chapter} · {area.topic}</Copy><Copy title>Overview</Copy><Evidence stats={area} /><Copy>Synthetic diagnostic evidence with a provisional editorial syllabus mapping. A teaching overview is coming next.</Copy></Card>
-    {topic && siblings.map(a => <AreaCard key={a.key} area={a} />)}
-    {['Important Points','Formulas','Common Mistakes','Practice Questions','AI Explanation'].map(section => <Card key={section}><Copy title>{section}</Copy><Copy>{section === 'Practice Questions' ? 'Question-bank availability is unknown. No verified practice catalogue is connected.' : section === 'Common Mistakes' ? 'No supported misconception diagnosis or reviewed teaching notes are available.' : section === 'AI Explanation' ? 'Coming in Phase 2C. No AI-generated explanation or answer is available.' : 'Reviewed content is not available yet. This section will be added in a later phase.'}</Copy></Card>)}
+  return <Page title="Detailed Analysis" retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : <>
+    <Copy>These numbers describe recorded answers, not your exam rank or predicted score.</Copy>
+    <Card><Meter label="Correct answers among attempted questions" value={p.summary.accuracy} /><Copy>{p.summary.correct} correct · {p.summary.wrong} incorrect · {p.summary.skipped} skipped</Copy></Card>
+    <Copy title>Assessment history</Copy>{p.history.slice().reverse().map(h => <Card key={h.assessmentId}><Meter label={new Date(h.at).toLocaleDateString()} value={h.accuracy} /><Copy>{h.attempted} marked answers · {h.skipped} skipped</Copy></Card>)}
   </>}</Page>;
+}
+export function TopicScreen() {
+  const { cell } = useLocalSearchParams<{ cell?: string }>();
+  const { data: p, error, retry } = useCompanion();
+  const area = resolveArea(p?.areas || [], cell);
+  const { remember } = useResume(p?.student);
+  useEffect(() => { if (area) remember(area.key); }, [area, remember]);
+  return <Page key={cell || 'no-topic'} title="Your Learning Topic" retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : !area ? <><Empty message="This topic is not in the selected student's current plan." /><Action label="Open My Study Roadmap" onPress={() => router.replace('/ai-learning/recommendations')} /></> : <>
+    <Label>{area.priority.toUpperCase()}</Label><Copy title>{area.title}</Copy><Copy muted>{area.subject} · {area.chapter} · {area.foundation ? 'Class 11 revision' : `Class ${area.standard} study profile`}</Copy>
+    {area.topic !== area.title && <Copy muted>{area.topic}</Copy>}
+    {area.understanding ? <Copy>Understanding: {area.understanding.name}. {area.understanding.hint}</Copy> : <Copy muted>More practice needed before we can describe your understanding level here.</Copy>}
+    <Copy>{area.reason}</Copy>
+    <Copy title>Learning objectives</Copy>
+    <Copy>• Explain the main idea of {area.title} in your own words.</Copy>
+    <Copy>• Apply it to a question and check each step.</Copy>
+    <ExplainCard key={`${p.student.studentId}:${area.key}`} area={area} />
+    <TopicActions cell={area.key} p={p} />
+    {area.progress && <Copy muted>{area.progress.correct} correct of {area.progress.attempted} checked answers · {area.progress.mistakes} mistakes to review</Copy>}
+    {area.hasMistakes && <Action label="Review Mistakes" onPress={() => router.push({ pathname: '/ai-learning/mistakes', params: { cell: area.key } })} />}
+    <Copy muted>{area.next}</Copy>
+    <Copy muted>{area.examNote}</Copy>
+    <Action label="My Study Roadmap" onPress={() => router.push('/ai-learning/recommendations')} />
+  </>}</Page>;
+}
+function TopicActions({ cell, p }: { cell: string; p: Companion }) {
+  const { studentId } = useStudent();
+  const { data, error, retry } = useLab<Activity>(`students/${studentId}/activity?cell=${encodeURIComponent(cell)}`);
+  return error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : <Card><Copy title>Practice Your Understanding</Copy><Copy>{data.note}</Copy>
+    {data.mode === 'demo' ? <>
+      {data.available && <Action primary label="Preview Practice Questions" onPress={() => router.push({ pathname: '/ai-learning/practice', params: { cell } })} />}
+      {data.available ? <Action label="Preview assessment" onPress={() => openAssessment(p, data.area)} /> : <Action label="Choose another demo topic" onPress={() => router.push('/ai-learning/practice')} />}
+    </> : <>
+      {data.available && data.place && <Action primary label="Practice Questions" onPress={() => router.push(practiceSessionHref({ ...data.place!, learningCell: cell }, 'continue'))} />}
+      {data.available && !data.assessmentAvailable && <Copy muted>For a self assessment, choose additional topics to include enough questions.</Copy>}
+      <Action label={data.assessmentAvailable ? 'Check Understanding' : 'Choose an assessment topic'} onPress={() => router.push(assessmentHref({ kind: 'build', subject: data.area.subject as SchoolSubject, preset: data.assessmentAvailable && data.place ? [{ ...data.place, topic: data.place.topic || '' }] : null }))} />
+    </>}
+  </Card>;
+}
+export function PracticeScreen() {
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const { cell, mode } = useLocalSearchParams<{ cell?: string; mode?: string }>();
+  const { data: p, error, retry } = useCompanion();
+  const area = resolveArea(p?.areas || [], cell);
+  return <Page scrollRef={scrollRef} title={mode === 'assessment' ? 'Check Understanding' : 'Practice Questions'} retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : cell && !area ? <Empty message="Choose a topic from your current study plan to practise." /> : area ? <>
+    <Copy title>{area.title}</Copy><Copy muted>{area.subject} · {area.chapter}</Copy>
+    {p.student.synthetic ? <DemoPractice key={`${p.student.studentId}:${area.key}`} cell={area.key} onNavigate={() => scrollRef.current?.scrollTo({ y: 0, animated: false })} /> : <TopicActions cell={area.key} p={p} />}
+  </> : <>
+    <Copy>Choose a topic to check the questions available for your next practice.</Copy>{p.priorities.map(a => <StudyCard key={a.key} area={a} />)}
+    {!p.student.synthetic && !!p.subjects.length && <Action primary label="Take a Quick Assessment" onPress={() => openAssessment(p)} />}
+    {p.student.synthetic && !p.priorities.length && <Empty message="This demo has no saved question samples. Choose another demo profile to explore practice." />}
+  </>}</Page>;
+}
+function DemoPractice({ cell, onNavigate }: { cell: string; onNavigate: () => void }) {
+  const { studentId, signedIn, select } = useStudent();
+  const { data, error, retry } = useLab<Activity>(`students/${studentId}/activity?cell=${encodeURIComponent(cell)}`);
+  return error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : <>
+    {data.questions?.length ? <SandboxPractice questions={data.questions} scope={`${studentId}:${cell}`} onNavigate={onNavigate} /> : <Empty message="No complete saved question sample is available for this topic. Review it in your class notes." />}
+    <Copy muted>Personal practice saves checked answers to your own study plan.</Copy>
+    {signedIn ? <Action label="Back to My Learning" onPress={() => { select('me'); router.replace('/ai-learning'); }} /> : <Action label="Open Sign In" onPress={() => router.replace('/')} />}
+    <Action label="Back to Study Plan" onPress={() => router.replace('/ai-learning')} />
+  </>;
+}
+const EXPLAIN_MODES: { mode: ExplainMode; label: string }[] = [{ mode: 'simpler', label: 'Simpler' }, { mode: 'example', label: 'Example' }, { mode: 'detailed', label: 'More Detail' }];
+// On demand only: nothing is generated until the student asks, and it never changes their progress.
+function ExplainCard({ area }: { area: StudyArea }) {
+  const { studentId } = useStudent();
+  const [state, setState] = useState<{ cell: string; mode: ExplainMode; busy: boolean; result?: Explanation; error?: string } | null>(null);
+  const pending = useRef(false);
+  const cache = useRef(new Map<ExplainMode, Explanation>());
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const ask = (mode: ExplainMode) => {
+    if (pending.current) return;
+    const saved = cache.current.get(mode);
+    if (saved) return setState({ cell: area.key, mode, busy: false, result: saved });
+    pending.current = true;
+    const request = new AbortController(); controller.current = request;
+    setState(previous => ({ cell: area.key, mode, busy: true, result: previous?.result }));
+    labExplain(studentId, area.key, mode, request.signal).then(result => {
+      if (request.signal.aborted) return;
+      cache.current.set(mode, result); setState({ cell: area.key, mode, busy: false, result });
+    }).catch((e: Error) => {
+      if (!request.signal.aborted) setState({ cell: area.key, mode, busy: false, error: e.message || 'Study help is not available right now. Use your class notes or ask your teacher.' });
+    }).finally(() => { pending.current = false; });
+  };
+  const current = state?.cell === area.key ? state : null;
+  return <Card><Copy title>Understand This Topic</Copy>
+    <Copy>Ask for an explanation of {area.title}{area.understanding ? ` at your ${area.understanding.name} level` : ''}.</Copy>
+    {!current ? <Action primary label="Explain This Topic" onPress={() => ask('simpler')} /> : EXPLAIN_MODES.map(m => <Action key={m.mode} label={m.label} disabled={current.busy} loading={current.busy && current.mode === m.mode} onPress={() => ask(m.mode)} />)}
+    {current?.busy && <Copy muted>Preparing your explanation. This can take up to two minutes. You can return to the topic while you wait.</Copy>}
+    {current?.error && <Copy>{current.error}</Copy>}
+    {current?.result && <><MathText text={current.result.text} /><Copy muted>{current.result.notice}</Copy><Copy muted>Source: Class {current.result.source.standard} · {current.result.source.subject} · {current.result.source.chapter} · {current.result.source.topicNumber} {current.result.source.topic}{current.result.source.subtopic ? ` · ${current.result.source.subtopic}` : ''}</Copy></>}
+  </Card>;
 }

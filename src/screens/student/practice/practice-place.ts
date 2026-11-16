@@ -53,6 +53,7 @@ export const PRACTICE_MODES = ['continue', 'review', 'retry', 'again'] as const;
 export type SessionMode = (typeof PRACTICE_MODES)[number];
 
 export interface SessionPlace {
+  learningCell?: string;
   subject: SchoolSubject;
   standard: string;
   chapter: string;
@@ -64,15 +65,16 @@ export interface SessionPlace {
 export function practiceSessionHref(at: SessionPlace, mode: SessionMode): Href {
   const query = new URLSearchParams({ subject: at.subject, standard: at.standard, chapter: at.chapter });
   if (at.topic) query.set('topic', at.topic);
+  if (at.learningCell) query.set('learningCell', at.learningCell);
   query.set('mode', mode);
   return `/practice/session?${query.toString()}` as Href;
 }
 
 /** The session a link means, or null when it's incomplete or the mode is unknown. */
-export function sessionFromParams(p: { subject?: string; standard?: string; chapter?: string; topic?: string; mode?: string }): { at: Omit<SessionPlace, 'subject'> & { subject: string }; mode: SessionMode } | null {
+export function sessionFromParams(p: { subject?: string; standard?: string; chapter?: string; topic?: string; mode?: string; learningCell?: string }): { at: Omit<SessionPlace, 'subject'> & { subject: string }; mode: SessionMode } | null {
   if (!p.subject || !p.standard || !p.chapter || !p.mode) return null;
   if (!(PRACTICE_MODES as readonly string[]).includes(p.mode)) return null;
-  return { at: { subject: p.subject, standard: p.standard, chapter: p.chapter, topic: p.topic ? p.topic : null }, mode: p.mode as SessionMode };
+  return { at: { subject: p.subject, standard: p.standard, chapter: p.chapter, topic: p.topic ? p.topic : null, ...(p.learningCell ? { learningCell: p.learningCell } : {}) }, mode: p.mode as SessionMode };
 }
 
 /** A topic picked for a new self-assessment (e.g. the weak ones to retake). */

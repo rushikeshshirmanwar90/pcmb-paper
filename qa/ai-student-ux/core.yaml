@@ -1,0 +1,65 @@
+﻿appId: host.exp.exponent
+name: Student companion core navigation
+---
+- openLink: exp://127.0.0.1:8081/--/ai-learning/students
+- scrollUntilVisible:
+    element: Use demo 1
+    direction: DOWN
+    timeout: 30000
+- tapOn: Use demo 1
+- extendedWaitUntil:
+    visible: Start Learning
+    timeout: 60000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/strong-neet-home
+- tapOn: Start Learning
+- extendedWaitUntil:
+    visible: Why this topic?
+    timeout: 30000
+- assertVisible: Molar calculations
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/topic
+- scrollUntilVisible:
+    element: Preview Practice Questions
+    direction: DOWN
+    timeout: 15000
+- tapOn: Preview Practice Questions
+- extendedWaitUntil:
+    visible: Saved demo question
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/practice-preview
+- tapOn: Review saved answer
+- assertVisible: Hide saved answer
+- openLink: exp://127.0.0.1:8081/--/ai-learning/recommendations
+- extendedWaitUntil:
+    visible: '.*study plan'
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/strong-roadmap
+- openLink: exp://127.0.0.1:8081/--/ai-learning/students
+- scrollUntilVisible:
+    element: Use demo 2
+    direction: DOWN
+    timeout: 15000
+- tapOn: Use demo 2
+- extendedWaitUntil:
+    visible: Start Learning
+    timeout: 30000
+- assertVisible: JEE · Class 11
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/weak-jee-home
+- tapOn: My Study Roadmap
+- assertVisible: '.*Revise Molar calculations.*'
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/weak-roadmap
+- openLink: exp://127.0.0.1:8081/--/ai-learning/mistakes
+- extendedWaitUntil:
+    visible: Review missed questions
+    timeout: 30000
+- tapOn:
+    text: Review missed questions
+    index: 0
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/mistakes
+- tapOn:
+    text: Hide questions
+    index: 0
+- openLink: exp://127.0.0.1:8081/--/ai-learning/history
+- extendedWaitUntil:
+    visible: Your Progress
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/progress

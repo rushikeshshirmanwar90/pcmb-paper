@@ -1,5 +1,8 @@
+import { api, ApiError } from '@/services/api-client';
+import { localLearningDemo } from './config';
+
 export type LearningState = 'strong' | 'developing' | 'weak' | 'not studied' | 'needs diagnosis';
-export type Student = { studentId: string; examVersion: string; standard: string; scenario: string; synthetic: true };
+export type Student = { studentId: string; examVersion: string; standard: string; scenario: string; synthetic: boolean };
 export type Stats = {
   asked: number; attempted: number; correct: number; wrong: number; skipped: number;
   accuracy: number | null; mastery: number | null; confidence: number; classification: LearningState;
@@ -16,20 +19,52 @@ export type Profile = {
   coverage: { total: number; encountered: number; sufficientEvidence: number; scope: string };
 };
 
-export async function labGet<T>(path: string, signal: AbortSignal): Promise<T> {
-  if (!__DEV__ || process.env.EXPO_PUBLIC_AI_LAB_ENABLED !== 'true') throw Error('AI Learning is available only in the local development lab.');
-  // Fixed loopback endpoint; no credentials or server token enter the app bundle.
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  signal.addEventListener('abort', abort);
-  if (signal.aborted) abort();
-  const timeout = setTimeout(abort, 8000);
-  try {
-    const response = await fetch(`http://127.0.0.1:4318/api/ai-lab/${path}`, { signal: controller.signal });
-    if (!response.ok) throw Error(response.status === 503 ? 'The local lab database is unavailable.' : `The local lab returned HTTP ${response.status}.`);
-    return await response.json() as T;
-  } catch (error) {
-    if (controller.signal.aborted && !signal.aborted) throw Error('The local lab timed out. Check the bridge and adb reverse, then retry.');
-    throw error;
-  } finally { clearTimeout(timeout); signal.removeEventListener('abort', abort); }
+export type StudyArea = {
+  key: string; title: string; subject: string; chapter: string; topic: string; standard: string;
+  priority: 'Focus first' | 'Practice next' | 'Revise soon' | 'Doing well' | 'Not yet studied' | 'Needs assessment';
+  reason: string; level: string | null; understanding: { name: 'Foundation' | 'Developing' | 'Proficient' | 'Advanced'; hint: string } | null; next: string; trend: string; repeated: boolean; hasMistakes: boolean;
+  lastEvidenceAt: string | null; examNote: string; foundation: boolean;
+  progress?: { attempted: number; correct: number; mistakes: number };
+};
+export type StudyStep = { id: string; cell: string | null; label: string; title: string; reason: string; action: string; kind: string };
+export type SubjectOverview = { subject: string; trend: string; strengths: string[]; attention: string[]; unattempted: string[]; needsAssessment: string[]; next: string | null; hasEvidence: boolean };
+export type Companion = {
+  student: Student; exam: 'JEE' | 'NEET' | null; asOf: string; starting: boolean; message: string; trend: string;
+  priorities: StudyArea[]; areas: StudyArea[]; roadmap: StudyStep[]; subjects: SubjectOverview[];
+  recent: { at: string; text: string }[];
+};
+export type Diagnostic = { mode: 'demo' | 'personal'; subjects: { subject: string; ready: boolean }[] };
+export type Activity = {
+  area: StudyArea; mode: 'demo' | 'personal'; available: boolean; assessmentAvailable?: boolean; note: string;
+  place?: { subject: 'Physics' | 'Chemistry' | 'Mathematics' | 'Biology'; standard: string; chapter: string; topic: string | null } | null;
+  questions?: { id: string; questionText: string; optionA: string; optionB: string; optionC: string; optionD: string; answerType: string; correctAnswer?: string; explanation?: string; diagramUrls?: string[]; optionDiagramUrls?: { A: string[]; B: string[]; C: string[]; D: string[] } }[];
+};
+
+let demoSession: Promise<{ token: string; expiresAt: number }> | undefined;
+async function sessionForDemo() {
+  const session = await (demoSession ??= api<{ token: string; expiresAt: number }>('/ai-learning/demo/session', {
+    method: 'POST', auth: false, headers: { 'X-AI-Learning-Local': '1' },
+  }).catch(error => { demoSession = undefined; throw error; }));
+  if (session.expiresAt <= Date.now() + 1000) { demoSession = undefined; return sessionForDemo(); }
+  return session;
 }
+type Call = { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal; timeoutMs?: number };
+async function labCall<T>(path: string, { method = 'GET', body, signal, timeoutMs }: Call): Promise<T> {
+  // A signed-in student's own profile always uses the normal login, even in a local demo build.
+  if (path.startsWith('students/me/')) return api<T>(`/ai-learning/me/${path.slice('students/me/'.length)}`, { method, body, signal, timeoutMs });
+  if (!localLearningDemo) throw Error('Synthetic profiles are available only in local development.');
+  // A short-lived, synthetic-only session is obtained at runtime. No server
+  // secret, MongoDB credential, or privileged development token is bundled.
+  const session = await sessionForDemo();
+  try {
+    return await api<T>(`/ai-learning/${path}`, { method, body, signal, timeoutMs, auth: false, headers: { Authorization: `Bearer ${session.token}` } });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) demoSession = undefined;
+    throw error;
+  }
+}
+export const labGet = <T,>(path: string, signal: AbortSignal) => labCall<T>(path, { signal });
+export type ExplainMode = 'simpler' | 'example' | 'detailed';
+export type Explanation = { mode: ExplainMode; text: string; notice: string; generated: true; source: { standard: string; subject: string; chapter: string; chapterNumber: string; topic: string; topicNumber: string; subtopic?: string } };
+export const labExplain = (studentId: string, cell: string, mode: ExplainMode, signal?: AbortSignal) =>
+  labCall<Explanation>(`students/${studentId}/explain`, { method: 'POST', body: { cell, mode }, signal, timeoutMs: 150_000 });

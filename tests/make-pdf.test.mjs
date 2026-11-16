@@ -5,6 +5,7 @@
 // chapters, settings shown per PDF kind).
 //   node --experimental-strip-types --test tests/make-pdf.test.mjs
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { EXAM_IDS, EXAMS, examSubjectProblem, isExamId, sourceMatchesExam } from '../src/shared/exam-bank.ts';

@@ -17,6 +17,7 @@ export const STATUS_OF: Record<PracticeMode, PracticeStatus> = { continue: 'unan
 
 /** A place in the syllabus to practise: a chapter, or one of its topics. */
 export interface PracticeNode {
+  learningCell?: string;
   subject: SchoolSubject;
   standard: SchoolStandard;
   chapter: string;
@@ -39,6 +40,7 @@ export function practiceQuery(node: PracticeNode, status: PracticeStatus, after:
     ['chapter', node.chapter],
   ];
   if (node.topic !== null) parts.push(['topic', node.topic]);
+  if (node.learningCell) parts.push(['learningCell', node.learningCell]);
   parts.push(['status', status]);
   if (after) parts.push(['after', after]);
   parts.push(['limit', String(limit)]);
@@ -46,7 +48,7 @@ export function practiceQuery(node: PracticeNode, status: PracticeStatus, after:
 }
 
 /** Identifies a node, e.g. to reset state when another is picked. */
-export const nodeKey = (node: PracticeNode) => [node.subject, node.standard, node.chapter, node.topic ?? '*'].join('|');
+export const nodeKey = (node: PracticeNode) => [node.subject, node.standard, node.chapter, node.topic ?? '*', ...(node.learningCell ? [node.learningCell] : [])].join('|');
 
 /** "Physics → Motion in a Plane → Projectile Motion". */
 export const breadcrumb = (node: PracticeNode) => [node.subject, node.chapter, node.topic ?? ALL_CHAPTER_QUESTIONS].join(' → ');

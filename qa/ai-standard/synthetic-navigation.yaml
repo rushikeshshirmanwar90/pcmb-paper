@@ -1,0 +1,48 @@
+appId: host.exp.exponent
+name: Standard AI Learning native navigation
+---
+- launchApp:
+    clearState: false
+- openLink: exp://127.0.0.1:8081/--/ai-learning/profile
+- extendedWaitUntil:
+    visible: '.*90.9%.*'
+    timeout: 50000
+- takeScreenshot: D:/TuitionAI-Lab/reports/generated/android-ai-profile
+- tapOn: Switch synthetic student
+- extendedWaitUntil:
+    visible: Use synthetic-02
+    timeout: 30000
+- tapOn: Use synthetic-02
+- tapOn: Weak areas
+- extendedWaitUntil:
+    visible: '.*18.2%.*'
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/reports/generated/android-ai-weak
+- tapOn:
+    text: Open topic
+    index: 0
+- assertVisible: Topic detail
+- assertVisible: Dimensional Analysis
+- takeScreenshot: D:/TuitionAI-Lab/reports/generated/android-ai-topic
+- tapOn: Switch synthetic student
+- scrollUntilVisible:
+    element: Use synthetic-03
+    direction: DOWN
+- tapOn: Use synthetic-03
+- tapOn: Performance history
+- extendedWaitUntil:
+    visible: 'Overall direction: improving'
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/reports/generated/android-ai-history
+- tapOn: Switch synthetic student
+- scrollUntilVisible:
+    element: Use synthetic-10
+    direction: DOWN
+    timeout: 60000
+    speed: 80
+- tapOn: Use synthetic-10
+- tapOn: Weak areas
+- extendedWaitUntil:
+    visible: 'No supported weak areas.*'
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/reports/generated/android-ai-sparse

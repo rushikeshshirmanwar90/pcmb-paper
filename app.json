@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.codewithrushi.pcmb"
+      "package": "com.codewithrushi.quest"
     },
     "web": {
       "output": "static",
