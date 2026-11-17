@@ -72,8 +72,8 @@ export function StudentsScreen() {
 function DemoStudents({ selected, select, signedIn }: { selected: string; select: (id: string) => void; signedIn: boolean }) {
   const { data, error, retry } = useLab<{ students: Student[] }>('students');
   return <Page title="Demo Students"><Copy>Development only. These ten saved profiles use synthetic assessment history.</Copy>
-    {signedIn && <Card><Copy title>My own profile</Copy><Copy>{selected === 'me' ? 'Selected · your real assessments' : 'Use your real assessments.'}</Copy><Action label="Use my own profile" onPress={() => { select('me'); router.replace('/ai-learning'); }} /></Card>}
-    {error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : data.students.map((s, i) => <Card key={s.studentId}><Copy title>{i + 1}. {s.scenario === 'insufficient' ? 'Finding a starting point' : s.scenario[0].toUpperCase() + s.scenario.slice(1)} · {s.examVersion.includes('jee') ? 'JEE' : 'NEET'}</Copy><Copy>Class {s.standard}{selected === s.studentId ? ' · Selected' : ''}</Copy><Action label={`Use demo ${i + 1}`} onPress={() => { select(s.studentId); router.replace('/ai-learning'); }} /></Card>)}
+    {signedIn && <Card><Copy title>My own profile</Copy><Copy>{selected === 'me' ? 'Selected · your real assessments' : 'Use your real assessments.'}</Copy><Action label="Use my own profile" onPress={() => { select('me'); router.replace('/ai-learning' as any); }} /></Card>}
+    {error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : data.students.map((s, i) => <Card key={s.studentId}><Copy title>{i + 1}. {s.scenario === 'insufficient' ? 'Finding a starting point' : s.scenario[0].toUpperCase() + s.scenario.slice(1)} · {s.examVersion.includes('jee') ? 'JEE' : 'NEET'}</Copy><Copy>Class {s.standard}{selected === s.studentId ? ' · Selected' : ''}</Copy><Action label={`Use demo ${i + 1}`} onPress={() => { select(s.studentId); router.replace('/ai-learning' as any); }} /></Card>)}
   </Page>;
 }
 function runStep(step: StudyStep, p: Companion) {
@@ -232,8 +232,8 @@ function DemoPractice({ cell, onNavigate }: { cell: string; onNavigate: () => vo
   return error ? <Failure error={error} retry={retry} /> : !data ? <Loading /> : <>
     {data.questions?.length ? <SandboxPractice questions={data.questions} scope={`${studentId}:${cell}`} onNavigate={onNavigate} /> : <Empty message="No complete saved question sample is available for this topic. Review it in your class notes." />}
     <Copy muted>Personal practice saves checked answers to your own study plan.</Copy>
-    {signedIn ? <Action label="Back to My Learning" onPress={() => { select('me'); router.replace('/ai-learning'); }} /> : <Action label="Open Sign In" onPress={() => router.replace('/')} />}
-    <Action label="Back to Study Plan" onPress={() => router.replace('/ai-learning')} />
+    {signedIn ? <Action label="Back to My Learning" onPress={() => { select('me'); router.replace('/ai-learning' as any); }} /> : <Action label="Open Sign In" onPress={() => router.replace('/')} />}
+    <Action label="Back to Study Plan" onPress={() => router.replace('/ai-learning' as any)} />
   </>;
 }
 const EXPLAIN_MODES: { mode: ExplainMode; label: string }[] = [{ mode: 'simpler', label: 'Simpler' }, { mode: 'example', label: 'Example' }, { mode: 'detailed', label: 'More Detail' }];

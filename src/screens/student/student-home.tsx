@@ -105,7 +105,7 @@ export function StudentHomeScreen() {
     >
       {/* Streak · today's goal · level: loads on its own, hidden when the tuition has it off. */}
       <ProgressHeader />
-      <Button label="AI Learning" onPress={() => router.push('/ai-learning')} />
+      <Button label="AI Learning" onPress={() => router.push('/ai-learning' as any)} />
       {loading ? (
         <HomeSkeleton />
       ) : error && !data ? (
