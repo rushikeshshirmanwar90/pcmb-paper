@@ -42,6 +42,9 @@ import {
 import { studentApi, type PracticeQuestion } from '@/services/student-api';
 import { face } from '@/design/type';
 import { Neo } from '@/design/tokens';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '@/context/auth-context';
+import { readPracticeDrafts } from './practice-drafts';
 
 /** A checked answer, as the server marked and saved it. */
 type Result = { selected: string; correct: boolean; correctAnswer: string; explanation: string; explanationDiagramUrls: string[] };
@@ -57,7 +60,12 @@ const TITLES: Record<PracticeMode, string> = { continue: 'Practice', review: 'Re
  * answer and solution, Retry asks the ones answered wrongly again. Every answer
  * is marked and saved by the server before it shows as answered.
  */
-export function TopicPracticeSheet({
+export function TopicPracticeSheet(props: React.ComponentProps<typeof PracticeSheetBody>) {
+  const { user } = useAuth();
+  // Remount all transient answer state when the student or practice scope changes.
+  return <PracticeSheetBody key={`${user?.tuition.id}:${user?.id}:${user?.program}:${nodeKey(props.node)}:${props.mode}`} {...props} />;
+}
+function PracticeSheetBody({
   node,
   mode,
   complete = false,
@@ -93,6 +101,22 @@ export function TopicPracticeSheet({
   const [drafts, setDrafts] = useState<Record<string, string | null>>({});
   const [results, setResults] = useState<Record<string, Result>>({});
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const { user } = useAuth();
+  const draftKey = `practice.drafts.${user?.tuition.id}.${user?.id}.${user?.program}.${nodeKey(node)}.${mode}`;
+  const [draftsReady, setDraftsReady] = useState(false);
+  const restoredKey = useRef<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    restoredKey.current = null;
+    void AsyncStorage.getItem(draftKey).then(raw => {
+      if (active) { restoredKey.current = draftKey; setDrafts(current => ({ ...readPracticeDrafts(raw), ...current })); setDraftsReady(true); }
+    }).catch(() => { if (active) { restoredKey.current = draftKey; setDraftsReady(true); } });
+    return () => { active = false; };
+  }, [draftKey]);
+  useEffect(() => {
+    if (draftsReady && restoredKey.current === draftKey && user) void AsyncStorage.setItem(draftKey, JSON.stringify(Object.fromEntries(Object.entries(drafts).slice(-200)))).catch(() => {});
+  }, [drafts, draftsReady, draftKey, user]);
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState(false);
   /** The summary was opened with End, before the last question: offer the way back. */
@@ -141,8 +165,9 @@ export function TopicPracticeSheet({
   }, [node, status, next]);
 
   const submit = async () => {
-    if (!q) return;
+    if (!q || savingRef.current || done) return;
     if (!selected) return setError(q.answerType === 'Numerical' ? 'Enter your answer.' : 'Pick an option.');
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -162,11 +187,13 @@ export function TopicPracticeSheet({
       // Nothing is marked as answered unless the server saved it.
       setError(`Your answer wasn't saved. ${e instanceof Error ? e.message : 'Try again.'}`);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const goNext = async () => {
+    if (savingRef.current || loadingRef.current) return;
     setError(null);
     if (pos < list.length - 1) return setPos((p) => p + 1);
     if (next !== null) {
@@ -256,9 +283,9 @@ export function TopicPracticeSheet({
                 {fromSummary ? (
                   <Button label="Summary" variant="secondary" onPress={backToSummary} disabled={saving} style={styles.flex} />
                 ) : (
-                  <Button label={atEnd ? 'Skip & finish' : 'Skip'} variant="secondary" onPress={skip} disabled={loadingMore || saving} style={styles.flex} />
+                  <Button label={atEnd ? 'Finish practice' : selected ? 'Next' : 'Skip'} variant="secondary" onPress={skip} disabled={loadingMore || saving} style={styles.flex} />
                 )}
-                <Button label="Submit answer" onPress={() => void submit()} loading={saving} disabled={!selected} style={styles.flex2} />
+                <Button label="Check Answer" onPress={() => void submit()} loading={saving} disabled={!selected} style={styles.flex2} />
               </View>
             )}
           </>
@@ -290,8 +317,9 @@ export function TopicPracticeSheet({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Previous question"
-              disabled={pos === 0}
+              disabled={pos === 0 || saving}
               onPress={() => {
+                if (savingRef.current) return;
                 setError(null);
                 setPos((p) => Math.max(0, p - 1));
               }}
@@ -306,7 +334,9 @@ export function TopicPracticeSheet({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="End and see summary"
+              disabled={saving}
               onPress={() => {
+                if (savingRef.current) return;
                 setEndedEarly(true);
                 setSummary(true);
               }}
@@ -326,6 +356,7 @@ export function TopicPracticeSheet({
 
           <Card>
             <QuestionView
+              allowClearSelection={false}
               // The solution gets its own section below, once answered.
               question={{ ...q, correctAnswer: done?.correctAnswer ?? '', explanation: '' }}
               selected={selected}
@@ -333,6 +364,7 @@ export function TopicPracticeSheet({
                 done || saving
                   ? undefined
                   : (value) => {
+                      if (savingRef.current) return;
                       haptic.select();
                       setDrafts((d) => ({ ...d, [q._id]: value }));
                     }

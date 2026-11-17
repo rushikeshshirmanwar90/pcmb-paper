@@ -1,0 +1,37 @@
+﻿appId: host.exp.exponent
+name: Empty states and resume acceptance
+---
+- openLink: exp://127.0.0.1:8081/--/ai-learning/subject?subject=Chemistry
+- extendedWaitUntil:
+    visible: 'No assessments in this subject yet.*'
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/unattempted-chemistry
+- openLink: exp://127.0.0.1:8081/--/ai-learning/topic?cell=unavailable
+- extendedWaitUntil:
+    visible: 'This topic is not in the selected student.*'
+    timeout: 30000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/invalid-topic
+- tapOn: Open My Study Roadmap
+- assertVisible: '.*study plan'
+- openLink: exp://127.0.0.1:8081/--/ai-learning/students
+- scrollUntilVisible:
+    element: Use demo 2
+    direction: DOWN
+    timeout: 15000
+- tapOn: Use demo 2
+- extendedWaitUntil:
+    visible: Start Learning
+    timeout: 30000
+- tapOn: Start Learning
+- extendedWaitUntil:
+    visible: Why this topic?
+    timeout: 30000
+- back
+- scrollUntilVisible:
+    element: Resume Learning
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: D:/TuitionAI-Lab/pcmb-paper/qa/ai-student-ux/resume
+- tapOn: Resume Learning
+- assertVisible: Molar calculations
+- assertVisible: Why this topic?

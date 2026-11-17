@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AppearanceProvider } from '@/context/appearance-context';
 import { AuthProvider, useAuth } from '@/context/auth-context';
+import { localLearningDemo } from '@/features/ai-learning/config';
 import { TabProvider, useTabNavigation } from '@/context/tab-context';
 import { getPalette } from '@/constants/theme';
 import { ToastProvider } from '@/components/states';
@@ -42,6 +43,11 @@ function NotificationTaps() {
 function SignedInGate() {
   const { status, user, retry, signOut } = useAuth();
   const palette = getPalette(useColorScheme() === 'dark');
+  // Local synthetic demos only (never a release build): the AI Learning routes may be opened without a
+  // login. The provider tree stays mounted either way, so routes still underneath, like the signed-in
+  // tabs behind a pushed AI Learning screen, can always reach useAuth.
+  const segments = useSegments();
+  const demoRoute = localLearningDemo && segments[0] === 'ai-learning';
 
   if (status === 'loading') {
     return (
@@ -50,6 +56,7 @@ function SignedInGate() {
       </View>
     );
   }
+  if (demoRoute && (!user || status === 'unreachable')) return <Welcome><Stack screenOptions={{ headerShown: false }} /></Welcome>;
   // Before the role's tabs (login, sign-up, verify, join, the student's forced password change)
   // the app wears the student look, so it's consistent from the first screen.
   if (status === 'unreachable') return <Welcome><UnreachableScreen onRetry={retry} onLogOut={() => void signOut()} /></Welcome>;

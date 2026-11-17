@@ -133,7 +133,7 @@ export function PracticeChapterScreen({
  * counts move as answers are saved here; the screens behind reload theirs
  * when this page closes (Back, the swipe or Android's back button alike).
  */
-export function PracticeSessionScreen(params: { subject?: string; standard?: string; chapter?: string; topic?: string; mode?: string }) {
+export function PracticeSessionScreen(params: { subject?: string; standard?: string; chapter?: string; topic?: string; mode?: string; learningCell?: string }) {
   const router = useRouter();
   const link = sessionFromParams(params);
   const { subject, hasBank } = useAccess(link?.at.subject);
@@ -155,7 +155,7 @@ export function PracticeSessionScreen(params: { subject?: string; standard?: str
       </StackScreen>
     );
   }
-  const node: PracticeNode = { subject, standard: link.at.standard as SchoolStandard, chapter: link.at.chapter, topic: link.at.topic };
+  const node: PracticeNode = { subject, standard: link.at.standard as SchoolStandard, chapter: link.at.chapter, topic: link.at.topic, learningCell: link.at.learningCell };
   const stats = tree ? statsAt(tree.chapters, node) : null;
   const next = tree ? nextPlace(tree.chapters, node) : null;
   return (

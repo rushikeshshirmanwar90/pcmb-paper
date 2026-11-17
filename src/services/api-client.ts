@@ -54,13 +54,16 @@ const TIMEOUT_MS = 20000;
 
 export async function api<T>(
   path: string,
-  { method = 'GET', body, auth = true }: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; auth?: boolean } = {}
+  { method = 'GET', body, auth = true, signal, headers: extraHeaders, timeoutMs = TIMEOUT_MS }: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; auth?: boolean; signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number } = {}
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', ...(auth ? authHeaders() : {}) };
+  const headers: Record<string, string> = { Accept: 'application/json', ...(auth ? authHeaders() : {}), ...extraHeaders };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort);
+  if (signal?.aborted) abort();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
   try {
     res = await fetch(`${API_BASE_URL}${path}`, {
@@ -78,6 +81,7 @@ export async function api<T>(
     );
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
 
   let data: unknown = null;

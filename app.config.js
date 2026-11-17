@@ -6,12 +6,13 @@
 // switching modes never leaves a stale bundle behind. See src/lib/backend-url.ts.
 module.exports = ({ config }) => {
   // Never inherit a localBackend from app.json or a previous run.
-  const { localBackend: _stale, ...extra } = config.extra ?? {};
+  const { localBackend: _stale, aiLearningDemo: _oldDemo, ...extra } = config.extra ?? {};
   if (process.env.TUITIONAPP_BACKEND !== 'local') return { ...config, extra };
   return {
     ...config,
     extra: {
       ...extra,
+      aiLearningDemo: process.env.TUITIONAPP_AI_DEMO === 'true',
       localBackend: {
         mode: 'local',
         emulatorUrl: process.env.TUITIONAPP_LOCAL_EMULATOR_URL,

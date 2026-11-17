@@ -36,6 +36,7 @@ export function QuestionView({
   numberLabel,
   solutionOpen = false,
   answerCorrect,
+  allowClearSelection = true,
 }: {
   question: QuestionLike;
   selected: string | null;
@@ -47,6 +48,8 @@ export function QuestionView({
   solutionOpen?: boolean;
   /** With `reveal`: the server's verdict on the answer, when known (numerical answers are graded there). */
   answerCorrect?: boolean | null;
+  /** Learning practice keeps the chosen option selected on repeated taps. */
+  allowClearSelection?: boolean;
 }) {
   const palette = usePalette();
   const numerical = question.answerType === 'Numerical';
@@ -109,9 +112,10 @@ export function QuestionView({
                 accessibilityRole="radio"
                 accessibilityState={{ checked: isSelected }}
                 accessibilityLabel={missing ? `Option ${k}. ${MISSING_OPTION_NOTE}` : `Option ${k}`}
-                accessibilityHint={isSelected ? 'Tap again to clear your answer' : undefined}
+                testID={`question-option-${k}`}
+                accessibilityHint={isSelected && allowClearSelection ? 'Tap again to clear your answer' : undefined}
                 // Tapping the chosen option again clears it.
-                onPress={() => onSelect(isSelected ? null : k)}
+                onPress={() => onSelect(isSelected && allowClearSelection ? null : k)}
                 // Feedback on touch-down: the option sinks into its shadow in the student look (classic dims).
                 style={({ pressed }) => [...style, pressed && (look.neo ? styles.sink : styles.pressed)]}
               >

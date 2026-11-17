@@ -14,6 +14,12 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { networkInterfaces } from "node:os";
 import net from "node:net";
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
+
+// Optional local preferences, read by Node before choosing the API port.
+// Process variables still win; no credentials are copied into the manifest.
+if (existsSync('.env.local')) loadEnvFile('.env.local');
 
 const port = Number(process.env.TUITIONAPP_LOCAL_PORT ?? 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -55,16 +61,28 @@ console.log(`  Physical Android phone: ${urls.device ?? "no LAN address found, s
 console.log(`  iOS simulator / web:    ${urls.loopback}`);
 if (target) console.log(`  Forced target:          ${target}`);
 
-// Warn (don't block) when the backend isn't up yet.
-const probe = net.connect({ port, host: "127.0.0.1" });
-probe.setTimeout(1000);
-probe.on("connect", () => probe.destroy());
-const warn = () => {
-  probe.destroy();
+// Check both addresses: a loopback-only backend works on this computer but
+// makes every login from a phone time out, even while Metro is reachable.
+function canConnect(host) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host });
+    const finish = (connected) => {
+      socket.destroy();
+      resolve(connected);
+    };
+    socket.setTimeout(1000);
+    socket.once("connect", () => finish(true));
+    socket.once("error", () => finish(false));
+    socket.once("timeout", () => finish(false));
+  });
+}
+
+if (!await canConnect("127.0.0.1")) {
   console.warn(`  Warning: nothing is listening on port ${port}. Start the backend: cd ../papers && npm run dev`);
-};
-probe.on("error", warn);
-probe.on("timeout", warn);
+} else if (ip && target !== "emulator" && !await canConnect(ip)) {
+  console.warn(`  Warning: the backend responds on localhost:${port}, but not on ${ip}:${port}. Phone logins cannot reach it.`);
+  console.warn('  Set AI_LEARNING_DEMO_ENABLED=false in papers/.env.local and restart npm run dev. The backend must accept LAN connections; also check your firewall.');
+}
 
 const expoCli = createRequire(import.meta.url).resolve("expo/bin/cli");
 const args = process.argv.slice(2);
