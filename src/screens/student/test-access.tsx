@@ -1,9 +1,13 @@
 import React, { useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, DetailRow, ErrorText, Muted, Notice, SectionTitle } from '@/components/kit';
 import { dateTimeLabel, type TestAccess, type TestSummary } from '@/services/school-api';
 import { studentApi } from '@/services/student-api';
 import { testAccessLabel } from './test-format';
+import { useLook } from '@/design/look';
+import { OwlScreenHeader } from '@/design/owl-kit';
+import { owlTips } from '@/design/owl-tips';
+import { OwlMood } from '@/design/owl-tokens';
 
 /** Shared by the visible restricted-test row and its detail view. Never starts an attempt. */
 type RequestAccessProps = { testId: string; access: TestAccess; onRefresh: () => void };
@@ -37,8 +41,12 @@ function RequestAccess({ testId, access, onRefresh }: RequestAccessProps) {
 }
 
 export function RestrictedTest({ test, access, onClose, onRefresh }: { test: TestSummary; access: TestAccess; onClose: () => void; onRefresh: () => void }) {
-  return <ScrollView contentContainerStyle={styles.content}>
-    <SectionTitle title={test.title} />
+  // Owl look: the test module's reading owl (a still) in the header, with the test's name.
+  const owl = useLook().owl;
+  return <View style={styles.flex}>
+    {owl ? <OwlScreenHeader topInset={0} overline={testAccessLabel(access)} title={test.title} owl={OwlMood.testInstructions} owlWidth={100} still tips={owlTips("testInstructions")} /> : null}
+    <ScrollView contentContainerStyle={styles.content}>
+    {owl ? null : <SectionTitle title={test.title} />}
     <Notice title={testAccessLabel(access)} text={access.request === 'declined' ? 'Your teacher did not allow your request. You cannot take this test unless access is granted. You can request again while the test is open.' : 'You are not allowed to take this test. Request access from your teacher. You can start only after your teacher approves.'} />
     <Card>
       <DetailRow label="Subject" value={test.subject || 'Mixed'} />
@@ -52,6 +60,7 @@ export function RestrictedTest({ test, access, onClose, onRefresh }: { test: Tes
     {!access.canRequest && access.request !== 'pending' ? <Muted>Access requests are unavailable for this test. Contact your teacher.</Muted> : null}
     <Button label="Refresh access" variant="secondary" onPress={onRefresh} />
     <Button label="Close" variant="secondary" onPress={onClose} />
-  </ScrollView>;
+    </ScrollView>
+  </View>;
 }
-const styles = StyleSheet.create({ content: { padding: 16, gap: 14 } });
+const styles = StyleSheet.create({ flex: { flex: 1 }, content: { padding: 16, gap: 14 } });

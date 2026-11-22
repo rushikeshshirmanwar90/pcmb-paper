@@ -5,7 +5,6 @@ import { QuestionsScreen } from '@/app/questions';
 import { TuitionHomeScreen } from '@/screens/tuition/tuition-home';
 import { TuitionBatchesScreen } from '@/screens/tuition/tuition-batches';
 import { TuitionPeopleScreen } from '@/screens/tuition/tuition-people';
-import { TuitionTestsScreen } from '@/screens/tuition/tuition-tests';
 import { TuitionProfileScreen } from '@/screens/tuition/tuition-profile';
 import { TeacherHomeScreen } from '@/screens/teacher/teacher-home';
 import { TeacherBatchesScreen } from '@/screens/teacher/teacher-batches';
@@ -57,7 +56,7 @@ const TEACHER_TABS: AppTab[] = [
 
 /**
  * Tuition login: dashboard, batches, people (students and teachers, switched
- * at the top), every test's results (view-only), and the profile.
+ * at the top), the Test Room (create and manage every test), and the profile.
  */
 const TUITION_TABS: AppTab[] = [
   { key: 'home', label: 'Home', icon: HOME_ICON, render: () => <TuitionHomeScreen /> },
@@ -77,7 +76,8 @@ const TUITION_TABS: AppTab[] = [
     key: 'tests',
     label: 'Tests',
     icon: { sf: { default: 'list.clipboard', selected: 'list.clipboard.fill' }, md: 'assignment' },
-    render: () => <TuitionTestsScreen />,
+    // The same Test Room as teachers: create tests, and each card's PDF, Smart PDF, result and retake options.
+    render: () => <TeacherTestsScreen />,
   },
   { ...PROFILE_TAB, render: () => <TuitionProfileScreen /> },
 ];

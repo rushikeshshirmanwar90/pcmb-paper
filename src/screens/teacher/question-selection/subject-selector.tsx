@@ -16,7 +16,7 @@ import { DropdownSelect } from '@/components/dropdown-select';
 import { MultiSelectDropdown } from '@/components/multi-select-dropdown';
 import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { fetchBankOptions, fetchBankPage, fetchBankRandom } from '@/services/pdf-questions';
-import { bankBody, bankKey, LEVEL_OPTIONS, sourceOptions, withChapters, type BankScope } from '@/screens/teacher/make-pdf/bank-scope';
+import { bankBody, bankKey, hasPyqSource, LEVEL_OPTIONS, sourceOptions, withChapters, type BankScope } from '@/screens/teacher/make-pdf/bank-scope';
 import { SelectionCard, SelectedQuestionRow } from './question-card';
 import { addQuestions, moveQuestion, removeQuestion, replaceQuestion } from '@/screens/teacher/make-pdf/model';
 import { QuestionPreview, questionMeta } from '@/screens/teacher/make-pdf/question-preview';
@@ -94,6 +94,9 @@ function SubjectBrowser({ session, subjects, totalSelected, allowReplace, onChan
   // the selected count above updates and the box is ready for the next number.
   // While it shows, the number box and its button are hidden; "Edit number of questions" brings them back.
   const [added, setAdded] = useState<{ tone: 'warning'; title: string; text: string } | null>(null);
+  // After a full random selection: how many it made the subject hold. In place of the number box and
+  // button, only "N questions selected" shows, until the selection changes (a tick, a removal) or a filter does.
+  const [randomDone, setRandomDone] = useState<number | null>(null);
   // How many the running "Add at random" asked for, for its loading line.
   const [adding, setAdding] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -117,9 +120,13 @@ function SubjectBrowser({ session, subjects, totalSelected, allowReplace, onChan
   }, [menu]);
   const [reorder, setReorder] = useState(false);
   const [removed, setRemoved] = useState<{ question: Question; index: number } | null>(null);
-  // Number of questions to add at random: empty until the teacher types one.
+  // How many questions this subject should have, picked at random: empty until the teacher types one.
   const [randomText, setRandomText] = useState('');
-  const randomCount = Math.min(Number(randomText) || 0, Math.max(0, MAX_SELECTED - totalSelected));
+  // The most this subject can hold: the overall limit less what the other subjects have.
+  const roomForSubject = Math.max(0, MAX_SELECTED - (totalSelected - session.questions.length));
+  const randomWanted = Math.min(Number(randomText) || 0, roomForSubject);
+  // Set while asking whether to replace the questions already selected or keep them and fill up to the number.
+  const [askKeep, setAskKeep] = useState<number | null>(null);
   // The form comes first: no questions are loaded or shown until the teacher taps Show questions.
   // Changing a filter afterwards hides them again until the next tap.
   const [shown, setShown] = useState(false);
@@ -149,6 +156,8 @@ function SubjectBrowser({ session, subjects, totalSelected, allowReplace, onChan
   const changeScope = (next: BankScope) => {
     onChange({ ...session, scope: next });
     setAdded(null);
+    setAskKeep(null);
+    setRandomDone(null);
     setShown(false);
     setMessage(null);
   };
@@ -163,26 +172,60 @@ function SubjectBrowser({ session, subjects, totalSelected, allowReplace, onChan
     }
     if (replacing && questions) { setReplacing(null); setReview(true); }
   };
-  const random = async (requested: number) => {
-    if (randomBusy.current || requested < 1) return;
-    randomBusy.current = true; setWorking(true); setError(null); setAdded(null); setAdding(requested);
-    const count = Math.min(requested, MAX_SELECTED - totalSelected);
+  /** Select random questions: asks first when some are already selected, otherwise picks the number typed. */
+  const selectRandom = () => {
+    if (randomBusy.current || randomWanted < 1) return;
+    setAdded(null);
+    if (session.questions.length) setAskKeep(randomWanted);
+    else void random(randomWanted, 'keep');
+  };
+  /**
+   * Makes this subject hold `wanted` questions at random from the filters:
+   * - keep:    the questions already selected stay, and only the rest are picked (30 typed, 3 selected → 27 new)
+   * - replace: the questions already selected go, and `wanted` new ones are picked
+   */
+  const random = async (wanted: number, mode: 'keep' | 'replace') => {
+    if (randomBusy.current || wanted < 1) return;
+    setAskKeep(null);
+    const start = live.current.session.questions;
+    const others = live.current.totalSelected - start.length;
+    const room = Math.max(0, MAX_SELECTED - others);
+    const count = Math.min(mode === 'replace' ? wanted : wanted - start.length, mode === 'replace' ? room : room - start.length);
+    if (count < 1) {
+      setAdded({ tone: 'warning', title: 'Nothing to add', text: mode === 'keep' && start.length >= wanted ? `${session.subject} already has ${start.length} questions selected, which is at least ${wanted}.` : `The selection already has ${MAX_SELECTED} questions.` });
+      return;
+    }
+    randomBusy.current = true; setWorking(true); setError(null); setAdded(null); setAdding(count);
     try {
-      if (count < 1) throw new Error(`The selection already has ${MAX_SELECTED} questions.`);
-      const found = await fetchBankRandom(body, count, session.questions.map(q => q._id));
+      const found = await fetchBankRandom(body, count, mode === 'replace' ? [] : start.map(q => q._id));
       if (!alive.current || liveKey.current !== key) return;
       const current = live.current.session;
-      // Exactly as many as asked for (never past the overall limit), even if the bank sends more.
+      setMessage(null);
+      if (mode === 'replace') {
+        // Nothing found: the selection stays as it was rather than being emptied.
+        if (!found.length) {
+          haptic.warning();
+          setAdded({ tone: 'warning', title: 'No questions found', text: 'No questions match these filters, so your selection is unchanged. Choose more chapters or topics, or another source.' });
+          return;
+        }
+        // Exactly as many as asked for, even if the bank sends more.
+        const list = addQuestions([], found, count).list;
+        onChange({ ...current, questions: list });
+        haptic.success();
+        const n = `${list.length} question${list.length === 1 ? '' : 's'}`;
+        if (list.length < wanted) setAdded({ tone: 'warning', title: `${n} selected`, text: `Only ${list.length} of ${wanted} matched these filters. Your earlier selection was replaced.` });
+        else { setAdded(null); setRandomText(''); setRandomDone(list.length); }
+        return;
+      }
       const result = addQuestions(current.questions, found, current.questions.length + Math.min(count, Math.max(0, MAX_SELECTED - live.current.totalSelected)));
       onChange({ ...current, questions: result.list });
-      setMessage(null);
       const now = `${current.subject} now has ${result.list.length} question${result.list.length === 1 ? '' : 's'} selected.`;
       if (result.added) haptic.success();
       else haptic.warning();
       const n = `${result.added} question${result.added === 1 ? '' : 's'}`;
       if (!result.added) setAdded({ tone: 'warning', title: 'No questions added', text: 'No more questions match these filters. Choose more chapters or topics, or another source.' });
-      else if (result.added < requested) setAdded({ tone: 'warning', title: `${n} added`, text: `Only ${result.added} of ${requested} matched these filters. ${now}` });
-      else { setAdded(null); setRandomText(''); }
+      else if (result.added < count) setAdded({ tone: 'warning', title: `${n} added`, text: `Only ${result.added} of ${count} matched these filters. ${now}` });
+      else { setAdded(null); setRandomText(''); setRandomDone(result.list.length); }
     } catch (e) { if (alive.current) setError(e instanceof Error ? e.message : 'Could not choose questions.'); }
     finally { randomBusy.current = false; if (alive.current) { setWorking(false); setAdding(0); } }
   };
@@ -305,12 +348,14 @@ function SubjectBrowser({ session, subjects, totalSelected, allowReplace, onChan
               onSelect={values => {
                 const next = availableSources.filter(s => values.includes(s.label)).map(s => s.value);
                 // None picked: the whole bank (regular includes PYQs); PYQs alone narrows it.
-                changeScope({ ...scope, source: next.length === 1 ? next[0] : 'regular', sources: next });
+                // Years belong to PYQs: they go when PYQs are no longer picked.
+                changeScope({ ...scope, source: next.length === 1 ? next[0] : 'regular', sources: next, years: next.includes('pyq') ? scope.years : [] });
               }} />
             <MultiSelectDropdown label="Question level" options={LEVEL_OPTIONS.map(l => l.label)}
               selected={LEVEL_OPTIONS.filter(l => scope.levels?.includes(l.value)).map(l => l.label)} placeholder="All levels" allWhenNone applyOnDone showSelectedChips={false}
               onSelect={values => changeScope({ ...scope, levels: LEVEL_OPTIONS.filter(l => values.includes(l.label)).map(l => l.value) })} />
-            {sources.length === 1 && sources[0] === 'pyq' ? <MultiSelectDropdown label="PYQ Years" options={data?.years.map(y => y.name) ?? []} selected={scope.years}
+            {/* With PYQs picked, alone or with Regular: with Regular, the years narrow only the PYQs. */}
+            {hasPyqSource(scope) ? <MultiSelectDropdown label="PYQ Years" options={data?.years.map(y => y.name) ?? []} selected={scope.years}
               placeholder="All years" allWhenNone applyOnDone showSelectedChips={false} onSelect={years => changeScope({ ...scope, years })} /> : null}
             {options.error ? <ErrorView message={options.error} onRetry={options.reload} /> : null}
             {!shown ? <>
@@ -320,9 +365,36 @@ function SubjectBrowser({ session, subjects, totalSelected, allowReplace, onChan
               <Muted>{pages?.key === key && !loading ? `${pages.total} question${pages.total === 1 ? '' : 's'} match your choices` : 'Finding questions…'}</Muted>
             {/* Add at random: the number and its button; adding (loading); and only when it fell short, what happened and a way back. */}
             {working && adding ? (
-              <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`Adding ${adding} questions`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card }}>
+              <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`Selecting ${adding} random questions`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card }}>
                 <ActivityIndicator color={palette.primary} />
-                <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '600' }}>Adding {adding} question{adding === 1 ? '' : 's'}…</Text>
+                <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '600' }}>Selecting {adding} random question{adding === 1 ? '' : 's'}…</Text>
+              </View>
+            ) : askKeep !== null ? (
+              // Some are already selected: replace them all, or keep them and pick only the rest.
+              <View accessibilityLiveRegion="polite" style={{ gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card }}>
+                <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '700' }}>You already have {session.questions.length} selected</Text>
+                <Text style={{ color: palette.mutedForeground, fontSize: 13, lineHeight: 19 }}>
+                  Replace them with {askKeep} new random questions, or keep them and select {Math.max(0, askKeep - session.questions.length)} more at random to make {askKeep}.
+                </Text>
+                <Button label={`Replace selected · pick ${askKeep} new`} variant="secondary" icon={{ ios: 'arrow.triangle.2.circlepath', android: 'autorenew' }} style={compactButton}
+                  onPress={() => void random(askKeep, 'replace')} />
+                <Button label={askKeep > session.questions.length ? `Keep selected · add ${askKeep - session.questions.length} more` : `Keep selected · already ${session.questions.length}`}
+                  icon={{ ios: 'plus.circle', android: 'add_circle' }} style={compactButton} disabled={askKeep <= session.questions.length}
+                  onPress={() => void random(askKeep, 'keep')} />
+                <Pressable accessibilityRole="button" accessibilityLabel="Cancel random selection" hitSlop={8} onPress={() => setAskKeep(null)} style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}>
+                  <Text style={{ color: palette.primaryInk, fontSize: 14, fontWeight: '600' }}>Cancel</Text>
+                </Pressable>
+              </View>
+            ) : randomDone !== null && randomDone === session.questions.length ? (
+              <View style={{ gap: 6 }}>
+                <Notice tone="success" title={`${randomDone} question${randomDone === 1 ? '' : 's'} selected`} live />
+                {/* Back to the number box, holding the number just used, to pick again (it asks Replace or Keep). */}
+                <Pressable accessibilityRole="button" accessibilityLabel="Edit number of questions" hitSlop={8}
+                  onPress={() => { setRandomText(String(randomDone)); setRandomDone(null); }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32 }}>
+                  <Icon name={{ ios: 'pencil', android: 'edit' }} color={palette.primaryInk} size={14} />
+                  <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' }}>Edit</Text>
+                </Pressable>
               </View>
             ) : added ? (
               <View style={{ gap: 6 }}>
@@ -332,13 +404,13 @@ function SubjectBrowser({ session, subjects, totalSelected, allowReplace, onChan
                 </Pressable>
               </View>
             ) : (
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <Field label="Number of questions" value={randomText} onChangeText={v => setRandomText(v.replace(/[^0-9]/g, '').slice(0, 3))} placeholder="e.g. 10" keyboardType="number-pad" maxLength={3} returnKeyType="done" />
-                </View>
-                <Button label={randomCount ? `Add ${randomCount} at random` : 'Add at random'} variant="tonal" icon={{ ios: 'dice', android: 'casino' }} onPress={() => void random(randomCount)} disabled={working || !!replacing || !randomCount} style={compactButton} />
+              <View style={{ gap: 8 }}>
+                <Field label="Number of questions" value={randomText} onChangeText={v => setRandomText(v.replace(/[^0-9]/g, '').slice(0, 3))} placeholder="e.g. 30" keyboardType="number-pad" maxLength={3} returnKeyType="done"
+                  hint={Number(randomText) > roomForSubject ? `At most ${roomForSubject} for ${session.subject} (a test or paper can have ${MAX_SELECTED} questions in all).` : `How many ${session.subject} questions you want in total.`} />
+                <Button label="Select random questions" variant="tonal" icon={{ ios: 'dice', android: 'casino' }} onPress={selectRandom} disabled={working || !!replacing || !randomWanted} style={compactButton} />
               </View>
             )}
+            {randomDone !== null && randomDone === session.questions.length ? null : <Muted>Or tick questions below to select them yourself.</Muted>}
               {pages && pages.page > 10 ? <Button label="Back to First Page" variant="secondary" style={compactButton} onPress={() => { setPages(null); setRetry(n => n + 1); }} /> : null}
             </>}
           </> : null}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { DropdownSelect } from '@/components/dropdown-select';
 import {
   Badge,
   Button,
@@ -57,6 +58,16 @@ import { formatMinutes, tuitionApi, type Batch, type BatchInput } from '@/servic
 
 /** Older batches may be for both classes. */
 export const classLabel = (b: Pick<Batch, 'standard'>) => b.standard ?? '11th & 12th';
+
+/** A batch's class: one of them, or both when the batch is taught both classes' syllabus. */
+export const BOTH = 'both' as const;
+export type BatchClass = SchoolStandard | typeof BOTH;
+export const BATCH_CLASSES: readonly BatchClass[] = [...SCHOOL_STANDARDS, BOTH];
+export const CLASS_LABELS: Record<BatchClass, string> = { '11th': '11th', '12th': '12th', both: 'Both (11th and 12th)' };
+/** How the class reads in a suggested name: "NEET 11th & 12th A". */
+export const CLASS_WORDS: Record<BatchClass, string> = { '11th': '11th', '12th': '12th', both: '11th & 12th' };
+/** A batch with no single class is for both (as older batches without one always were). */
+export const classOfBatch = (b: Pick<Batch, 'standard'>): BatchClass => b.standard ?? BOTH;
 export const yearLabel = (b: Pick<Batch, 'academicYear'>) => (b.academicYear ? formatAcademicYear(b.academicYear) : null);
 const yearLabels = (years: string[]) => Object.fromEntries(years.map((y) => [y, formatAcademicYear(y)]));
 
@@ -334,7 +345,7 @@ export function BatchForm({ batch, onSaved, dangerZone }: { batch: Batch; onSave
   const goBack = useGoBack();
   const [name, setName] = useState(batch.name);
   const [program, setProgram] = useState<Program>(batch.program);
-  const [standard, setStandard] = useState<SchoolStandard | null>(batch.standard);
+  const [standard, setStandard] = useState<BatchClass>(classOfBatch(batch));
   const [academicYear, setAcademicYear] = useState<string | null>(batch.academicYear);
   const [subjects, setSubjects] = useState<SchoolSubject[]>(batch.subjects);
   const [venue, setVenue] = useState(batch.venue);
@@ -343,7 +354,7 @@ export function BatchForm({ batch, onSaved, dangerZone }: { batch: Batch; onSave
 
   const years = academicYearChoices(academicYearOf(), batch.academicYear);
   const problem = subjectProblem(program, subjects);
-  const changed = name !== batch.name || program !== batch.program || standard !== batch.standard || academicYear !== batch.academicYear || venue !== batch.venue || subjects.join() !== batch.subjects.join();
+  const changed = name !== batch.name || program !== batch.program || standard !== classOfBatch(batch) || academicYear !== batch.academicYear || venue !== batch.venue || subjects.join() !== batch.subjects.join();
   const allowLeave = useDiscardGuard(changed && !saving, 'Discard batch changes?');
 
   const changeProgram = (next: Program) => {
@@ -359,8 +370,8 @@ export function BatchForm({ batch, onSaved, dangerZone }: { batch: Batch; onSave
     const input: BatchInput = {
       name: name.trim(),
       program,
-      // Older batches for both classes keep that until a class is picked.
-      ...(standard ? { standard } : {}),
+      // 'both' marks the batch as taught both classes (older ones without a class become that too).
+      standard,
       ...(academicYear ? { academicYear } : {}),
       subjects,
       venue: venue.trim(),
@@ -386,8 +397,14 @@ export function BatchForm({ batch, onSaved, dangerZone }: { batch: Batch; onSave
         {!OFFERED_PROGRAMS.includes(batch.program) ? (
           <Muted>{PROGRAM_LABELS[batch.program]} isn&apos;t offered for new batches, but this batch keeps it unless you change it.</Muted>
         ) : null}
-        <Chips label="Class" choices={SCHOOL_STANDARDS} selected={standard} onChange={setStandard} />
-        {!standard ? <Muted>This older batch is for both 11th and 12th. Pick one, or leave it as it is.</Muted> : null}
+        <DropdownSelect
+          label="Class"
+          required
+          options={BATCH_CLASSES.map((c) => CLASS_LABELS[c])}
+          selected={CLASS_LABELS[standard]}
+          onSelect={(label) => { const next = BATCH_CLASSES.find((c) => CLASS_LABELS[c] === label); if (next) setStandard(next); }}
+        />
+        {standard === BOTH ? <Muted>Both the 11th and 12th syllabus are taught in this batch, and its tests can use questions from either.</Muted> : null}
         <Chips label="Academic year" choices={years} selected={academicYear} onChange={setAcademicYear} labels={yearLabels(years)} />
         <Field label="Batch name" value={name} onChangeText={setName} placeholder="e.g. NEET 11th A" maxLength={80} />
         {batch.studentCount ? (

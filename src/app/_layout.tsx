@@ -9,7 +9,7 @@ import { TabProvider, useTabNavigation } from '@/context/tab-context';
 import { getPalette } from '@/constants/theme';
 import { ToastProvider } from '@/components/states';
 import { useAppFonts } from '@/design/fonts';
-import { DesignProvider, designForRole } from '@/design/scope';
+import { DesignProvider, designForRole, plainForRole } from '@/design/scope';
 import { EngagementProvider } from '@/engagement/engagement-provider';
 import { useTabBarHeight } from '@/hooks/use-tab-bar-height';
 
@@ -66,7 +66,7 @@ function SignedInGate() {
   // The role's look (student → neobrutalism once it's switched on; teacher and tuition → classic)
   // covers its tabs, pushed screens, sheets and toasts.
   return (
-    <DesignProvider design={designForRole(user.role)}>
+    <DesignProvider design={designForRole(user.role)} plain={plainForRole(user.role)}>
       <TabProvider key={`${user.id}:${user.role}`} tabKeys={tabs.map((t) => t.key)}>
         <ToastLayer>
           <NotificationTaps />

@@ -1,11 +1,15 @@
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Text, TextInput } from '@/components/app-text';
 import { Diagrams } from '@/components/diagrams';
 import { Explanation } from '@/components/explanation';
 import { Icon, usePalette } from '@/components/kit';
 import { MathText } from '@/components/math-text';
 import { useLook } from '@/design/look';
+import { usePickPop } from '@/design/owl-motion';
+import { useOwl } from '@/design/owl-kit';
+import { OwlFont, softShadow } from '@/design/owl-tokens';
 import { MISSING_OPTION_NOTE, optionSlots } from '@/screens/student/question-options';
 
 export interface QuestionLike {
@@ -36,6 +40,7 @@ export function QuestionView({
   numberLabel,
   solutionOpen = false,
   answerCorrect,
+  cardTop,
 }: {
   question: QuestionLike;
   selected: string | null;
@@ -47,6 +52,8 @@ export function QuestionView({
   solutionOpen?: boolean;
   /** With `reveal`: the server's verdict on the answer, when known (numerical answers are graded there). */
   answerCorrect?: boolean | null;
+  /** Owl look: drawn at the top of the question card (the question's chips). */
+  cardTop?: ReactNode;
 }) {
   const palette = usePalette();
   const numerical = question.answerType === 'Numerical';
@@ -54,6 +61,9 @@ export function QuestionView({
   const interactive = !!onSelect && !reveal;
   // Student look: outlined option cards; chosen = yellow, right = mint, wrong = soft pink (calm, never red).
   const look = useLook();
+  if (look.owl) {
+    return <OwlQuestionView question={question} selected={selected} onSelect={onSelect} reveal={reveal} numberLabel={numberLabel} solutionOpen={solutionOpen} answerCorrect={answerCorrect} cardTop={cardTop} />;
+  }
 
   return (
     <View style={styles.wrap}>
@@ -76,9 +86,15 @@ export function QuestionView({
             const neoBg = isRight ? palette.success : isWrong ? palette.dangerSoft : isSelected ? palette.primary : palette.card;
             const body = (
               <>
-                <View style={[styles.key, { borderColor: border, backgroundColor: filled ? border : 'transparent' }, look.neo && { borderColor: palette.ink, borderWidth: 2, backgroundColor: filled ? palette.ink : palette.card }]}>
-                  <Text style={[styles.keyText, { color: filled ? palette.onPrimary : palette.foreground }, look.neo && { color: filled ? palette.background : palette.foreground }]}>{k}</Text>
-                </View>
+                <OptionKey
+                  letter={k}
+                  picked={isSelected}
+                  // Owl look: the letter pops when it's picked (a tap here, never review or a restored answer).
+                  pop={look.owl && interactive}
+                  question={question.questionText}
+                  boxStyle={[styles.key, { borderColor: border, backgroundColor: filled ? border : 'transparent' }, look.neo && { borderColor: palette.border, borderWidth: 2, backgroundColor: filled ? palette.ink : palette.card }]}
+                  textStyle={[styles.keyText, { color: filled ? palette.onPrimary : palette.foreground }, look.neo && { color: filled ? palette.background : palette.foreground }]}
+                />
                 <View style={styles.optionBody}>
                   {missing ? (
                     <Text style={[styles.missing, { color: palette.mutedForeground }]}>{MISSING_OPTION_NOTE}</Text>
@@ -135,6 +151,158 @@ export function QuestionView({
         />
       ) : null}
     </View>
+  );
+}
+
+/**
+ * The owl look's question (Exam.dc.html, the question view): the question in a
+ * card (radius 22, 1.5 warm border, soft shadow; Nunito 600 17/26), then each
+ * option as a full-width row (radius 18, 2px border, the 34 letter bubble).
+ * Chosen: navy border, goldSoft row, navy letter. Checked: right green, wrong
+ * orange (calm: no red), each said in words too.
+ */
+function OwlQuestionView({
+  question,
+  selected,
+  onSelect,
+  reveal,
+  numberLabel,
+  solutionOpen,
+  answerCorrect,
+  cardTop,
+}: {
+  question: QuestionLike;
+  selected: string | null;
+  onSelect?: (value: string | null) => void;
+  reveal: boolean;
+  numberLabel?: string;
+  solutionOpen: boolean;
+  answerCorrect?: boolean | null;
+  cardTop?: ReactNode;
+}) {
+  const o = useOwl();
+  const numerical = question.answerType === 'Numerical';
+  const key = (question.correctAnswer ?? '').trim().toUpperCase();
+  const interactive = !!onSelect && !reveal;
+  return (
+    <View style={owlStyles.wrap}>
+      <View style={[owlStyles.card, { backgroundColor: o.surface, borderColor: o.border }, softShadow()]}>
+        {cardTop}
+        {numberLabel ? <Text style={[owlStyles.number, { color: o.slateInk }]}>{numberLabel}</Text> : null}
+        <MathText text={question.questionText} fontSize={17} color={o.ink} style={owlStyles.questionText} />
+        <Diagrams urls={question.diagramUrls} />
+      </View>
+
+      {numerical ? (
+        <OwlNumerical question={question} selected={selected} onSelect={interactive ? onSelect : undefined} reveal={reveal} verdict={answerCorrect} />
+      ) : (
+        <View style={owlStyles.options} accessibilityRole={interactive ? 'radiogroup' : undefined}>
+          {optionSlots(question, reveal ? question.correctAnswer : null).map(({ key: k, text, figures, missing }) => {
+            const isSelected = selected === k;
+            const isRight = reveal && key === k;
+            const isWrong = reveal && isSelected && key !== k;
+            const [border, bg, letterBg, letterFg, letterBorder] = isRight
+              ? [o.green, o.greenSoft, o.greenInk, o.onPrimary, o.greenInk]
+              : isWrong
+              ? [o.orange, o.orangeSoft, o.orangeInk, o.onPrimary, o.orangeInk]
+              : isSelected
+              ? [o.primary, o.goldSoft, o.primary, o.onPrimary, o.primary]
+              : [o.border, o.surface, o.surface2, o.ink, o.border];
+            const tag = isRight ? (isSelected ? 'Your answer · correct' : 'Correct answer') : isWrong ? 'Your answer' : null;
+            const body = (
+              <>
+                <OptionKey
+                  letter={k}
+                  picked={isSelected}
+                  pop={interactive}
+                  question={question.questionText}
+                  boxStyle={[owlStyles.letter, { backgroundColor: letterBg, borderColor: letterBorder }]}
+                  textStyle={[owlStyles.letterText, { color: letterFg }]}
+                />
+                <View style={owlStyles.optionBody}>
+                  {missing ? (
+                    <Text style={[owlStyles.missing, { color: o.muted }]}>{MISSING_OPTION_NOTE}</Text>
+                  ) : (
+                    <MathText text={text} fontSize={16} color={o.ink} style={owlStyles.optionText} />
+                  )}
+                  <Diagrams urls={figures} maxHeight={160} />
+                  {tag ? <Text style={[owlStyles.tag, { color: isRight ? o.greenInk : o.orangeInk }]}>{tag}</Text> : null}
+                </View>
+                {isRight ? (
+                  <Icon name={{ ios: 'checkmark.circle.fill', android: 'check_circle' }} color={o.greenInk} size={22} />
+                ) : isWrong ? (
+                  <Icon name={{ ios: 'xmark.circle.fill', android: 'cancel' }} color={o.orangeInk} size={22} />
+                ) : null}
+              </>
+            );
+            const style = [owlStyles.option, { borderColor: border, backgroundColor: bg }];
+            return interactive ? (
+              <Pressable
+                key={k}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isSelected }}
+                accessibilityLabel={missing ? `Option ${k}. ${MISSING_OPTION_NOTE}` : `Option ${k}`}
+                accessibilityHint={isSelected ? 'Tap again to clear your answer' : undefined}
+                // Tapping the chosen option again clears it.
+                onPress={() => onSelect(isSelected ? null : k)}
+                style={({ pressed }) => [...style, pressed && styles.pressed]}
+              >
+                {body}
+              </Pressable>
+            ) : (
+              <View key={k} accessible accessibilityLabel={`Option ${k}${missing ? `. ${MISSING_OPTION_NOTE}` : ''}${tag ? `, ${tag}` : ''}`} style={style}>
+                {body}
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {reveal && question.explanation ? (
+        <Explanation text={question.explanation} correctAnswer={numerical ? undefined : question.correctAnswer} diagramUrls={question.explanationDiagramUrls} defaultCollapsed={!solutionOpen} />
+      ) : null}
+    </View>
+  );
+}
+
+/** The owl look's numerical answer box: radius 16, 1.5 warm border; checked: green or orange. */
+function OwlNumerical({ question, selected, onSelect, reveal, verdict }: { question: QuestionLike; selected: string | null; onSelect?: (value: string | null) => void; reveal: boolean; verdict?: boolean | null }) {
+  const o = useOwl();
+  const answer = (question.correctAnswer ?? '').trim();
+  const right = reveal && selected !== null && (typeof verdict === 'boolean' ? verdict : sameNumber(selected, answer));
+  const wrong = reveal && selected !== null && !right;
+  return (
+    <View style={styles.numerical}>
+      <Text style={[styles.label, { color: o.muted }]}>Your answer</Text>
+      <TextInput
+        value={selected ?? ''}
+        onChangeText={(v) => onSelect?.(v.trim() ? v : null)}
+        editable={!!onSelect}
+        placeholder={onSelect ? 'Type a number' : 'Not answered'}
+        placeholderTextColor={o.muted}
+        keyboardType="numbers-and-punctuation"
+        accessibilityLabel="Your answer"
+        contextMenuHidden
+        maxLength={20}
+        style={[owlStyles.input, { color: o.ink, borderColor: right ? o.green : wrong ? o.orange : o.border, backgroundColor: right ? o.greenSoft : wrong ? o.orangeSoft : o.surface }]}
+      />
+      {reveal && answer ? (
+        <View style={styles.numericalResult}>
+          <Icon name={right ? { ios: 'checkmark.circle.fill', android: 'check_circle' } : { ios: 'info.circle', android: 'info' }} color={right ? o.greenInk : o.muted} size={16} />
+          <Text style={[styles.label, { color: right ? o.greenInk : o.ink }]}>{right ? 'Correct' : `Correct answer: ${question.correctAnswer}`}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** An option's letter bubble; with `pop`, it pops (0.6 → 1.25 → 1) the moment it becomes the picked one. */
+function OptionKey({ letter, picked, pop, question, boxStyle, textStyle }: { letter: string; picked: boolean; pop: boolean; question: string; boxStyle: StyleProp<ViewStyle>; textStyle: StyleProp<TextStyle> }) {
+  const popStyle = usePickPop(picked, pop, question);
+  return (
+    <Animated.View style={[boxStyle, popStyle]}>
+      <Text style={textStyle}>{letter}</Text>
+    </Animated.View>
   );
 }
 
@@ -200,6 +368,22 @@ function sameNumber(a: string, b: string) {
   if (!x || !y) return false;
   return x === y || (Number.isFinite(Number(x)) && Number.isFinite(Number(y)) && Number(x) === Number(y));
 }
+
+const owlStyles = StyleSheet.create({
+  wrap: { gap: 12, minWidth: 0 },
+  card: { borderRadius: 22, borderWidth: 1.5, padding: 16, gap: 14 },
+  number: { fontFamily: OwlFont.body.heavy, fontSize: 13 },
+  questionText: { fontFamily: OwlFont.body.semibold, lineHeight: 26 },
+  options: { gap: 10 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, borderWidth: 2, paddingVertical: 14, paddingHorizontal: 16, minHeight: 62 },
+  optionBody: { flex: 1, minWidth: 0, gap: 6 },
+  optionText: { fontFamily: OwlFont.body.bold, lineHeight: 22 },
+  missing: { fontSize: 14, lineHeight: 20, fontStyle: 'italic' },
+  letter: { width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  letterText: { fontFamily: OwlFont.body.heavy, fontSize: 15 },
+  tag: { fontFamily: OwlFont.body.heavy, fontSize: 12 },
+  input: { borderRadius: 16, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17, minHeight: 52 },
+});
 
 const styles = StyleSheet.create({
   wrap: { gap: 14, minWidth: 0 },

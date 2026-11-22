@@ -1,13 +1,14 @@
 import React, { type PropsWithChildren, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/components/app-text';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useIsDark } from '@/design/scope';
 import { Icon, usePalette } from '@/components/kit';
 import { KeyboardAwareScrollView } from '@/components/keyboard-safe-view';
 import { PatternBackdrop } from '@/design/illustrations';
 import { useLook } from '@/design/look';
+import { owlAppPalette } from '@/design/palette';
 
 // Shared pieces for the screens before someone is in a tuition: log in,
 // create account, verify email, join tuition and forgot password. One
@@ -21,24 +22,29 @@ export const SIGN_UP_STEPS = ['Create account', 'Verify email', 'Enter joining c
 const BUBBLE_MAX_SCALE = 1.4;
 
 /**
- * `hero` (student look only): artwork at the top on a band of the faint doodle
- * pattern. The pattern stays inside that band, never behind words or fields.
+ * `hero` (student look only): artwork at the top. Neo: on a band of the faint
+ * doodle pattern, which stays inside that band, never behind words or fields.
+ * Owl: on the sky band, flush with the top of the screen (rounded bottom 40),
+ * with the form below it.
  */
 export function AuthScreen({ children, centered = false, hero }: PropsWithChildren<{ centered?: boolean; hero?: ReactNode }>) {
   const palette = usePalette();
   const look = useLook();
   const dark = useIsDark();
+  const insets = useSafeAreaInsets();
+  const owlHero = look.owl && !!hero;
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: palette.background }]}>
-      {look.neo ? <StatusBar style={dark ? 'light' : 'dark'} /> : null}
+    <SafeAreaView edges={owlHero ? ['left', 'right', 'bottom'] : undefined} style={[styles.root, { backgroundColor: palette.background }]}>
+      {look.neo || look.owl ? <StatusBar style={dark ? 'light' : 'dark'} /> : null}
       <KeyboardAvoidingView behavior="padding" style={styles.root}>
-        <KeyboardAwareScrollView contentContainerStyle={[styles.content, centered && styles.centered]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+        <KeyboardAwareScrollView contentContainerStyle={[styles.content, centered && !owlHero && styles.centered, owlHero && styles.owlContent]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {look.neo && hero ? (
             <View style={styles.heroBand}>
               <PatternBackdrop />
               {hero}
             </View>
           ) : null}
+          {owlHero ? <View style={[styles.owlBand, { backgroundColor: owlAppPalette(dark).owl.sky, paddingTop: insets.top + 12 }]}>{hero}</View> : null}
           {children}
         </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
@@ -205,6 +211,9 @@ export function StepProgress({ step, style }: { step: 1 | 2 | 3 | 4; style?: Sty
 const styles = StyleSheet.create({
   root: { flex: 1 },
   underline: { textDecorationLine: 'underline' },
+  // Owl look: the sky band reaches the screen's edges and top; the hero owl hops inside it.
+  owlContent: { paddingTop: 0 },
+  owlBand: { alignItems: 'center', justifyContent: 'flex-end', marginHorizontal: -24, marginBottom: 20, paddingBottom: 12, borderBottomLeftRadius: 40, borderBottomRightRadius: 40, minHeight: 240 },
   heroBand: { alignItems: 'center', justifyContent: 'center', paddingVertical: 16, marginHorizontal: -24, marginBottom: 12, minHeight: 200 },
   neoCard: { padding: 18, gap: 16 },
   pressed: { opacity: 0.6 },

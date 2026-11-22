@@ -40,6 +40,8 @@ import { useCacheKeys } from '@/hooks/use-cache-keys';
 import { DateField } from '@/screens/teacher/date-field';
 import { pickerQuestions, stepBack } from '@/screens/teacher/test-questions';
 import { TestEditSelection } from '@/screens/teacher/question-selection/test-edit-selection';
+import { TestCardMenu, TestPdfSheet, TestSmartPdfSheet } from '@/screens/teacher/test-card-menu';
+import { useTestRoomBatches } from '@/screens/teacher/test-room-batches';
 import {
   FILTER_LABELS,
   STATUS_WORDS,
@@ -66,22 +68,30 @@ export const STATUS_BADGE = STATUS_WORDS;
 
 const ALL = 'all';
 
-/** The teacher's Test Room: set tests for batches, and manage upcoming, live and completed ones. */
+/**
+ * The Test Room, for teachers and the tuition alike: set tests for batches, and manage upcoming,
+ * live and completed ones (PDF, Smart PDF, results and retake from each card's menu).
+ */
 export function TeacherTestsScreen() {
   const palette = usePalette();
   const version = useDataVersion();
   const [batchFilter, setBatchFilter] = useState(ALL);
   const [filter, setFilter] = useState<TestFilter>('all');
   const keys = useCacheKeys();
-  // Shared with Home, Batches and Profile (one request); only the batch filter needs it.
-  const overview = useLoad(() => schoolApi.teacherOverview(), [version, keys.teacherOverview], { cacheKey: keys.teacherOverview });
+  // Only the batch filter needs these: a teacher's overview (shared with Home, Batches and Profile), or a tuition's batches.
+  const room = useTestRoomBatches();
   // Each batch filter's list is kept, so switching back shows it at once while it refreshes.
   // The status filters below only sort what's loaded: switching them sends no request.
   const testsKey = keys.tests(batchFilter === ALL ? undefined : batchFilter);
   const { data, error, loading, refreshing, refresh, reload } = useLoad(() => schoolApi.tests(batchFilter === ALL ? undefined : batchFilter), [batchFilter, version, testsKey], { cacheKey: testsKey });
   const router = useRouter();
   const openTest = useCallback((id: string) => router.push({ pathname: '/test/[testId]', params: { testId: id } } as Href), [router]);
-  const batches = overview.data?.batches ?? [];
+  // The card's ⋯ menu, and the PDF sheet it can open.
+  const [menuTest, setMenuTest] = useState<TestSummary | null>(null);
+  const [pdfTest, setPdfTest] = useState<TestSummary | null>(null);
+  const [smartTest, setSmartTest] = useState<TestSummary | null>(null);
+  const openMenu = useCallback((t: TestSummary) => setMenuTest(t), []);
+  const batches = room.data ?? [];
 
   const counts = useMemo(() => (data ? Object.fromEntries(TEST_FILTERS.map((s) => [s, filterTests(data, s).length])) as Record<TestFilter, number> : null), [data]);
   const shown = useMemo(() => (data ? sortTests(filterTests(data, filter)) : []), [data, filter]);
@@ -143,11 +153,23 @@ export function TeacherTestsScreen() {
       ) : (
         <View style={styles.cards}>
           {shown.map((t) => (
-            <TestCard key={t.id} test={t} onOpen={openTest} />
+            <TestCard key={t.id} test={t} onOpen={openTest} onMenu={openMenu} />
           ))}
         </View>
       )}
 
+      {menuTest ? (
+        <TestCardMenu
+          test={menuTest}
+          onClose={() => setMenuTest(null)}
+          onDownload={() => setPdfTest(menuTest)}
+          onSmart={() => setSmartTest(menuTest)}
+          onRetake={() => router.push(`/create-test?retakeOf=${encodeURIComponent(menuTest.id)}` as Href)}
+          onResults={() => router.push({ pathname: '/test-results/[testId]', params: { testId: menuTest.id } } as Href)}
+        />
+      ) : null}
+      {pdfTest ? <TestPdfSheet test={pdfTest} onClose={() => setPdfTest(null)} /> : null}
+      {smartTest ? <TestSmartPdfSheet test={smartTest} onClose={() => setSmartTest(null)} /> : null}
     </Screen>
   );
 }
@@ -162,7 +184,7 @@ function scheduleLine(t: TestSummary) {
 }
 
 // Memoized: a refresh that leaves a test unchanged doesn't redraw its card.
-const TestCard = memo(function TestCard({ test: t, onOpen }: { test: TestSummary; onOpen: (id: string) => void }) {
+const TestCard = memo(function TestCard({ test: t, onOpen, onMenu }: { test: TestSummary; onOpen: (id: string) => void; onMenu: (test: TestSummary) => void }) {
   const palette = usePalette();
   const onPress = () => onOpen(t.id);
   const badge = STATUS_WORDS[t.status];
@@ -178,6 +200,16 @@ const TestCard = memo(function TestCard({ test: t, onOpen }: { test: TestSummary
           {t.title}
         </Text>
         <Badge label={badge.label} tone={badge.tone} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`More options for ${t.title}`}
+          accessibilityHint="Download PDF, generate Smart PDF, view result or retake this test"
+          onPress={() => onMenu(t)}
+          hitSlop={10}
+          style={({ pressed }) => [styles.menuBtn, pressed && { backgroundColor: palette.secondary }]}
+        >
+          <Icon name={{ ios: 'ellipsis', android: 'more_vert' }} color={palette.mutedForeground} size={18} />
+        </Pressable>
       </View>
       <Text style={[styles.cardLine, { color: palette.foreground }]} numberOfLines={2}>
         {(t.batches ?? [t.batch]).map(b => b.name).join(', ')}
@@ -653,6 +685,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   testCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  menuBtn: { width: 32, height: 32, marginRight: -6, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   cardTitle: { flex: 1, fontSize: 17, fontWeight: '700', letterSpacing: -0.3 },
   cardMeta: { fontVariant: ['tabular-nums'] },
   cardLine: { fontSize: 14, lineHeight: 22 },

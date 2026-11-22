@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, type ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, type ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/app-text';
 import { PageFrame } from '@/components/stack-screen';
 import { haptic } from '@/design/haptics';
@@ -41,7 +42,16 @@ import {
 } from '@/screens/student/topic-practice';
 import { studentApi, type PracticeQuestion } from '@/services/student-api';
 import { face } from '@/design/type';
-import { Neo } from '@/design/tokens';
+import { shape } from '@/design/student-shape';
+import { owlTips } from '@/design/owl-tips';
+import { OwlMood } from '@/design/owl-tokens';
+import { useLook } from '@/design/look';
+import { OwlChip, OwlIconButton } from '@/design/owl-kit';
+import { StillOwls } from '@/design/owl-motion';
+import { QuestionBottomBar, QuestionChips, QuestionPage, QuestionPageTurn, QuestionTopBar, useQuestionTurn } from '@/design/owl-exam';
+import { engagementStore } from '@/engagement/engagement-store';
+import { addSessionAward, type SessionXp } from '@/engagement/xp-plan';
+import { XpCard, XpCelebration } from '@/screens/student/xp-card';
 
 /** A checked answer, as the server marked and saved it. */
 type Result = { selected: string; correct: boolean; correctAnswer: string; explanation: string; explanationDiagramUrls: string[] };
@@ -104,6 +114,14 @@ export function TopicPracticeSheet({
   /** Where the question view starts in the scroll content, and the question just checked. */
   const practiceY = useRef(0);
   const justChecked = useRef<string | null>(null);
+  /**
+   * This session's XP, added up from the server's award for each saved answer
+   * (for the summary's XP card): the progress before the first award, after
+   * the latest, and the total. Display only: every number is the server's.
+   */
+  const [sessionXp, setSessionXp] = useState<SessionXp | null>(null);
+  /** The session's XP as it stood when the popup last showed it (the next popup shows only what's new since). */
+  const [xpShown, setXpShown] = useState<SessionXp | null>(null);
   /** Questions skipped this session; answering one later takes it off. */
   const [skipped, setSkipped] = useState<Set<string>>(() => new Set());
 
@@ -120,6 +138,49 @@ export function TopicPracticeSheet({
   const before = first.data?.summary ?? { answered: 0, questions: 0 };
   const where = positionOf(mode, pos, first.data?.total ?? 0, before);
   const tally = sessionTally(results);
+
+  // Owl look: the exam's question screen (owl-exam.tsx), still owls, the page turn between questions.
+  const owl = useLook().owl;
+  const qt = useQuestionTurn();
+  const insets = useSafeAreaInsets();
+  /** A question's checked result (this session, or the saved one when reviewing) and its answer. */
+  const viewAt = (i: number) => {
+    const x = list[i];
+    const d: Result | undefined =
+      results[x._id] ??
+      (mode === 'review' && x.mine
+        ? { selected: x.mine.selected, correct: x.mine.correct, correctAnswer: x.correctAnswer ?? '', explanation: x.explanation ?? '', explanationDiagramUrls: x.explanationDiagramUrls ?? [] }
+        : undefined);
+    return { x, d, sel: d ? d.selected : drafts[x._id] ?? null };
+  };
+  /** The question card's chips: its number, source and topic, how the session is going, an earlier answer. */
+  const chipsAt = (i: number) => {
+    const x = list[i];
+    const w = positionOf(mode, i, first.data?.total ?? 0, before);
+    return (
+      <QuestionChips number={w.current} total={w.of}>
+        {x.source ? <OwlChip label={x.source} tone="gold" /> : null}
+        {node.topic === null && x.topic ? <OwlChip label={x.topic} tone="neutral" /> : null}
+        {tally.answered ? <OwlChip label={`${tally.correct}/${tally.answered} right this session`} tone="green" /> : null}
+        {mode === 'retry' && x.mine && !results[x._id] ? <OwlChip label={`You answered ${x.mine.selected} before`} tone="orange" /> : null}
+      </QuestionChips>
+    );
+  };
+  /** A still, read-only copy of a question's page, for the page turn. */
+  const pageCopy = (i: number) => {
+    const { x, d, sel } = viewAt(i);
+    return (
+      <QuestionPage owl="slot">
+        <QuestionView question={{ ...x, correctAnswer: d?.correctAnswer ?? '', explanation: '' }} selected={sel} reveal={!!d} answerCorrect={d?.correct} cardTop={chipsAt(i)} />
+      </QuestionPage>
+    );
+  };
+  /** Starts the page turn to question `i` (owl look); false while one is turning, so the tap is ignored. */
+  const turnTo = (i: number) => {
+    if (qt.turning.current) return false;
+    if (i !== pos && qt.animates && list[i]) qt.begin(i > pos ? 1 : -1, pageCopy(pos), pageCopy(i));
+    return true;
+  };
 
   /** Loads the next page; resolves to how many new questions came. */
   const loadMore = useCallback(async () => {
@@ -151,6 +212,9 @@ export function TopicPracticeSheet({
       // Compared with what was saved before: earlier this session, else when the questions loaded.
       onAnswered?.({ standard: q.standard, chapter: q.chapter, topic: q.topic }, answerDelta(results[q._id] ?? q.mine, r));
       justChecked.current = q._id;
+      // The award this answer earned (student-api tags it "pyq:<id>"), added to the session's XP.
+      const award = engagementStore.get().lastAward;
+      setSessionXp((prev) => addSessionAward(prev, award, `pyq:${q._id}`));
       setResults((prev) => ({
         ...prev,
         [q._id]: { selected: r.selected, correct: r.correct, correctAnswer: r.correctAnswer, explanation: r.explanation, explanationDiagramUrls: r.explanationDiagramUrls ?? [] },
@@ -168,7 +232,10 @@ export function TopicPracticeSheet({
 
   const goNext = async () => {
     setError(null);
-    if (pos < list.length - 1) return setPos((p) => p + 1);
+    if (pos < list.length - 1) {
+      if (!turnTo(pos + 1)) return;
+      return setPos((p) => p + 1);
+    }
     if (next !== null) {
       if ((await loadMore()) > 0) setPos((p) => p + 1);
       return;
@@ -188,6 +255,11 @@ export function TopicPracticeSheet({
     setSummary(false);
     setFromSummary(true);
   };
+  const goPrev = () => {
+    setError(null);
+    if (pos === 0 || !turnTo(pos - 1)) return;
+    setPos((p) => Math.max(0, p - 1));
+  };
   const backToSummary = () => {
     setError(null);
     setFromSummary(false);
@@ -199,19 +271,101 @@ export function TopicPracticeSheet({
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [pos, summary]);
 
+  // The verdict and the solution once checked (both looks).
+  const feedback = q && done ? (
+
+        <View
+          style={styles.feedback}
+          onLayout={(e) => {
+            // Just checked: bring the verdict and the solution into view (they land below the
+            // fold on most questions), keeping the end of the marked options in sight above.
+            if (justChecked.current !== q._id) return;
+            justChecked.current = null;
+            const y = practiceY.current + e.nativeEvent.layout.y - FEEDBACK_PEEK;
+            scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: !reduceMotion });
+          }}
+        >
+          <Rise>
+            <Notice
+              tone={done.correct ? 'success' : 'danger'}
+              title={done.correct ? 'Correct!' : 'Incorrect'}
+              text={done.correct ? undefined : done.correctAnswer ? `The correct answer is ${done.correctAnswer}.` : undefined}
+              live
+            />
+          </Rise>
+          <View style={styles.solution}>
+            <SectionTitle title="Explanation" />
+            {done.explanation ? (
+              <Explanation
+                text={done.explanation}
+                correctAnswer={q.answerType === 'Numerical' ? undefined : done.correctAnswer}
+                diagramUrls={done.explanationDiagramUrls}
+                defaultCollapsed={false}
+              />
+            ) : (
+              <Muted>{NO_EXPLANATION}</Muted>
+            )}
+          </View>
+        </View>
+        ) : null;
+
   const close = () => onClose(tally.answered > 0);
   const showNext = summary && complete && nextStep !== null;
   const firstLoad = !first.data;
   const title = summary ? 'Session summary' : TITLES[mode];
   const Frame = page ? PageFrame : DetailSheet;
+  const owlQuestion = owl && !summary && !firstLoad && !!q;
 
   return (
+    <StillOwls>
     <Frame
       visible
       scrollRef={scrollRef}
       title={title}
       onClose={close}
+      // Owl look: the small hello owl in the header (summary and loading); the question screen has its own top bar.
+      owl={OwlMood.practice}
+      owlTips={owlTips('practice', [tally.answered ? `${tally.answered} answered so far. Nice!` : null])}
+      header={
+        owlQuestion ? (
+          <QuestionTopBar
+            paddingTop={page ? 10 : Platform.OS === 'ios' ? 14 : insets.top + 10}
+            leading={<OwlIconButton icon={page ? { ios: 'chevron.left', android: 'arrow_back' } : { ios: 'xmark', android: 'close' }} label={page ? 'Back' : 'Close'} onPress={close} />}
+            overline={breadcrumb(node)}
+            title={TITLES[mode]}
+            progress={where.current / where.of}
+          />
+        ) : undefined
+      }
+      bareFooter={owlQuestion}
+      onScroll={owlQuestion ? qt.onScroll : undefined}
       footer={
+        owlQuestion ? (
+          <QuestionBottomBar
+            paddingBottom={Math.max(insets.bottom, 12)}
+            top={<ErrorText message={error} />}
+            prev={{ label: 'Previous', onPress: goPrev, disabled: pos === 0, accessibilityLabel: 'Previous question' }}
+            next={
+              done && fromSummary
+                ? { label: 'Back to summary', icon: { ios: 'list.bullet', android: 'list' }, onPress: backToSummary }
+                : done
+                ? { label: atEnd ? 'Finish' : mode === 'review' ? 'Next answer' : 'Next question', icon: atEnd ? { ios: 'flag.checkered', android: 'flag' } : undefined, onPress: () => void goNext(), loading: loadingMore }
+                : { label: 'Submit answer', onPress: () => void submit(), loading: saving, disabled: !selected }
+            }
+            quiet={[
+              !!done && fromSummary && !atEnd && { label: 'Next', onPress: () => void goNext(), disabled: loadingMore },
+              !done && (fromSummary ? { label: 'Summary', onPress: backToSummary, disabled: saving } : { label: atEnd ? 'Skip & finish' : 'Skip', onPress: skip, disabled: loadingMore || saving }),
+              {
+                label: 'End',
+                accessibilityLabel: 'End and see summary',
+                onPress: () => {
+                  setEndedEarly(true);
+                  setSummary(true);
+                },
+              },
+            ]}
+          />
+        ) : 
         summary ? (
           // The way on is at the bottom, where Submit and Next were.
           <View style={styles.footerStack}>
@@ -265,7 +419,62 @@ export function TopicPracticeSheet({
         )
       }
     >
-      {summary ? (
+      {owlQuestion && q ? (
+        <View style={styles.practice} onLayout={(e) => (practiceY.current = e.nativeEvent.layout.y)}>
+          <QuestionPageTurn state={qt}>
+            <QuestionPage owl={qt.turn ? 'hidden' : 'live'}>
+              <QuestionView
+                // The solution gets its own section below, once answered.
+                question={{ ...q, correctAnswer: done?.correctAnswer ?? '', explanation: '' }}
+                selected={selected}
+                onSelect={
+                  done || saving
+                    ? undefined
+                    : (value) => {
+                        haptic.select();
+                        setDrafts((d) => ({ ...d, [q._id]: value }));
+                      }
+                }
+                reveal={!!done}
+                answerCorrect={done?.correct}
+                cardTop={chipsAt(pos)}
+              />
+            </QuestionPage>
+          </QuestionPageTurn>
+          {feedback}
+        </View>
+      ) : summary ? (
+        <>
+        {owl && sessionXp && mode !== 'review' ? (
+          // The session's XP: a popup first (only what's new since it last showed), then this card as the record.
+          <>
+            <XpCard
+              heading="XP this session"
+              animate={false}
+              onReplay={() => setXpShown(null)}
+              awarded={sessionXp.total}
+              before={sessionXp.before}
+              after={sessionXp.after}
+              reasons={[{ label: 'Practice questions', sub: `From ${sessionXp.answers} answer${sessionXp.answers === 1 ? '' : 's'} this session`, value: sessionXp.total }]}
+            />
+            {sessionXp.total !== (xpShown?.total ?? 0) ? (
+              <XpCelebration
+                heading="XP this session"
+                awarded={sessionXp.total - (xpShown?.total ?? 0)}
+                before={xpShown ? xpShown.after : sessionXp.before}
+                after={sessionXp.after}
+                reasons={[
+                  {
+                    label: 'Practice questions',
+                    sub: `From ${sessionXp.answers - (xpShown?.answers ?? 0)} answer${sessionXp.answers - (xpShown?.answers ?? 0) === 1 ? '' : 's'}`,
+                    value: sessionXp.total - (xpShown?.total ?? 0),
+                  },
+                ]}
+                onClose={() => setXpShown(sessionXp)}
+              />
+            ) : null}
+          </>
+        ) : null}
         <Summary
           mode={mode}
           stats={sessionStats(list, results, skipped)}
@@ -275,6 +484,7 @@ export function TopicPracticeSheet({
           remaining={Math.max(0, before.questions - before.answered - (mode === 'continue' ? tally.answered : 0))}
           onOpen={openQuestion}
         />
+        </>
       ) : firstLoad && first.error ? (
         <ErrorView message={first.error} onRetry={first.reload} />
       ) : firstLoad ? (
@@ -343,44 +553,11 @@ export function TopicPracticeSheet({
           </Card>
           </StepSlide>
 
-          {done ? (
-            <View
-              style={styles.feedback}
-              onLayout={(e) => {
-                // Just checked: bring the verdict and the solution into view (they land below the
-                // fold on most questions), keeping the end of the marked options in sight above.
-                if (justChecked.current !== q._id) return;
-                justChecked.current = null;
-                const y = practiceY.current + e.nativeEvent.layout.y - FEEDBACK_PEEK;
-                scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: !reduceMotion });
-              }}
-            >
-              <Rise>
-                <Notice
-                  tone={done.correct ? 'success' : 'danger'}
-                  title={done.correct ? 'Correct!' : 'Incorrect'}
-                  text={done.correct ? undefined : done.correctAnswer ? `The correct answer is ${done.correctAnswer}.` : undefined}
-                  live
-                />
-              </Rise>
-              <View style={styles.solution}>
-                <SectionTitle title="Explanation" />
-                {done.explanation ? (
-                  <Explanation
-                    text={done.explanation}
-                    correctAnswer={q.answerType === 'Numerical' ? undefined : done.correctAnswer}
-                    diagramUrls={done.explanationDiagramUrls}
-                    defaultCollapsed={false}
-                  />
-                ) : (
-                  <Muted>{NO_EXPLANATION}</Muted>
-                )}
-              </View>
-            </View>
-          ) : null}
+          {feedback}
         </View>
       )}
     </Frame>
+    </StillOwls>
   );
 }
 
@@ -538,7 +715,7 @@ function Summary({
                   onPress={() => onOpen(index)}
                   style={({ pressed }) => [
                     styles.qRow,
-                    i < shown.length - 1 && { borderBottomWidth: Neo.border.width, borderBottomColor: palette.border },
+                    i < shown.length - 1 && { borderBottomWidth: shape.divider, borderBottomColor: palette.border },
                     pressed && styles.pressed,
                   ]}
                 >
@@ -581,7 +758,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   navButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, minWidth: 64 },
   navEnd: { justifyContent: 'flex-end' },
-  navText: { fontSize: 15, fontFamily: face.bold, textDecorationLine: 'underline' },
+  navText: { fontSize: 15, fontFamily: face.bold, textDecorationLine: shape.link },
   // Takes the space between Previous and End and wraps at large text sizes instead of colliding.
   count: { flex: 1, textAlign: 'center', fontSize: 15, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -600,8 +777,8 @@ const styles = StyleSheet.create({
   scorePercent: { fontSize: 20, lineHeight: 24, fontFamily: face.heavy, fontVariant: ['tabular-nums'] },
   scoreCaption: { fontSize: 13, lineHeight: 18 },
   strip: { flexDirection: 'row', height: 10, gap: 3 },
-  pill: { borderRadius: Neo.radius.full, minWidth: 10 },
-  pillOutline: { borderWidth: Neo.border.width },
+  pill: { borderRadius: shape.radius.full, minWidth: 10 },
+  pillOutline: { borderWidth: shape.border },
   key: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 },
   keyItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   keyText: { fontSize: 13, lineHeight: 18, fontFamily: face.semibold, fontVariant: ['tabular-nums'] },

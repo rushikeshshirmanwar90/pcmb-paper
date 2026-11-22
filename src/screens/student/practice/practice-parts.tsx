@@ -1,7 +1,7 @@
 import React, { type PropsWithChildren } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
-import { Badge, Button, Card, EmptyView, Icon, Muted, Notice, SectionTitle, usePalette, type IconName, type Palette } from '@/components/kit';
+import { Badge, Button, Card, EmptyView, Icon, IconTile, Muted, Notice, SectionTitle, Tag, usePalette, type IconName, type Palette } from '@/components/kit';
 import { PROGRAM_LABELS, type Program } from '@/constants/school';
 import { toneOf } from '@/screens/student/practice-session';
 import {
@@ -18,8 +18,7 @@ import {
 import { dayLabel } from '@/services/school-api';
 import type { PracticeChapter, PracticeStats, PracticeTopic, PracticeTree } from '@/services/student-api';
 import { face } from '@/design/type';
-import { Neo } from '@/design/tokens';
-import { NeoTag } from '@/design/neo-kit';
+import { shape } from '@/design/student-shape';
 
 // The pieces of topic practice (moved from the Practice tab when subject →
 // chapter → topic became pushed screens): a subject's chapters, a chapter's
@@ -259,9 +258,7 @@ export function NodeView({
                 onPress={onNext}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               >
-                <View style={[styles.tile, { backgroundColor: palette.primary, borderColor: palette.ink }]}>
-                  <Icon name={{ ios: 'arrow.right', android: 'arrow_forward' }} color={palette.primary} size={18} />
-                </View>
+                <IconTile icon={{ ios: 'arrow.right', android: 'arrow_forward' }} tone="accent" />
                 <View style={styles.flex}>
                   <Text style={[styles.meta, { color: palette.mutedForeground }]}>{next.kind === 'topic' ? 'Next topic' : 'Next chapter'}</Text>
                   <Text style={[styles.rowTitle, { color: palette.foreground }]} numberOfLines={2}>
@@ -303,7 +300,8 @@ function AnswerStrip({ stats, thick = false }: { stats: PracticeStats; thick?: b
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.strip, { height: thick ? 14 : 8, borderRadius: Neo.radius.full, gap: 0, backgroundColor: palette.card, borderWidth: Neo.border.width, borderColor: palette.ink }]}
+      // Owl: a plain pill track (no outline); neo: the outlined paper strip.
+      style={[styles.strip, { height: thick ? 14 : 8, borderRadius: shape.radius.full, gap: 0 }, shape.owl ? { backgroundColor: palette.secondary } : { backgroundColor: palette.card, borderWidth: shape.border, borderColor: palette.border }]}
     >
       {stats.correct ? <View style={{ flex: stats.correct, backgroundColor: palette.success }} /> : null}
       {stats.wrong ? <View style={{ flex: stats.wrong, backgroundColor: palette.danger }} /> : null}
@@ -349,7 +347,7 @@ function LegendItem({ color, border, label }: { color: string; border?: string; 
   const palette = usePalette();
   return (
     <View style={styles.legendItem}>
-      <View style={[styles.dot, { backgroundColor: color }, border ? { borderWidth: Neo.border.width, borderColor: border } : null]} />
+      <View style={[styles.dot, { backgroundColor: color }, border ? { borderWidth: shape.border, borderColor: border } : null]} />
       <Text style={[styles.legendText, { color: palette.inkSoft }]}>{label}</Text>
     </View>
   );
@@ -383,7 +381,7 @@ function Row({
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
-        !last && { borderBottomWidth: Neo.border.width, borderBottomColor: palette.border },
+        !last && { borderBottomWidth: shape.divider, borderBottomColor: palette.border },
         pressed && styles.pressed,
       ]}
     >
@@ -400,7 +398,7 @@ function Row({
           </View>
         ) : null}
       </View>
-      {stats.accuracy !== null ? <NeoTag label={`${stats.accuracy}%`} tone={TAG_TONE[toneOf(stats.accuracy)]} accessibilityLabel={`${stats.accuracy}% right`} /> : null}
+      {stats.accuracy !== null ? <Tag label={`${stats.accuracy}%`} tone={TAG_TONE[toneOf(stats.accuracy)]} accessibilityLabel={`${stats.accuracy}% right`} /> : null}
       {empty ? null : <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color={palette.mutedForeground} size={16} />}
     </Pressable>
   );
@@ -422,7 +420,7 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   rowAccuracy: { fontSize: 13, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
-  tile: { width: 40, height: 40, borderRadius: Neo.radius.sm, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 40, height: 40, borderRadius: shape.radius.sm, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
   meta: { fontSize: 13, lineHeight: 18, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 60 },
   rowTitle: { fontSize: 15, lineHeight: 20, fontFamily: face.semibold },
@@ -433,7 +431,7 @@ const styles = StyleSheet.create({
   headingTitle: { fontSize: 22, fontFamily: face.heavy, lineHeight: 28 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   actions: { gap: 10, marginTop: 4 },
-  startCard: { gap: 16, padding: 18, borderRadius: Neo.radius.lg },
+  startCard: { gap: 16, padding: 18, borderRadius: shape.radius.lg },
   retake: { gap: 8, paddingBottom: 12 },
   retakeHint: { fontSize: 13, lineHeight: 18, textAlign: 'center', fontVariant: ['tabular-nums'] },
   rowFigure: { alignItems: 'flex-end' },

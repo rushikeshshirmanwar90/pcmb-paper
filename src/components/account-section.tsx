@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
 import { useLook } from '@/design/look';
+import { OwlFont } from '@/design/owl-tokens';
+import { usePlainLook } from '@/design/scope';
 import { confirmAction } from '@/components/confirm-action';
 import { Badge, Card, Field, FormSheet, ListRow, PasswordField, SectionTitle, usePalette } from '@/components/kit';
 import { useAuth, useSignedInUser } from '@/context/auth-context';
@@ -25,17 +27,37 @@ export function AccountSection() {
   );
 }
 
-/** Who is signed in: initials, name, email and badges (role and tuition, unless `badges` replaces them). */
-export function ProfileHeader({ badges }: { badges?: React.ReactNode }) {
+/**
+ * The signed-in user's initials in a tile. Owl look: 64, radius 22, navy,
+ * Fredoka (the Profile header, next to the heart owl). Decorative: the name is
+ * always written beside or below it.
+ */
+export function Avatar({ size = 56 }: { size?: number }) {
   const palette = usePalette();
   const look = useLook();
   const user = useSignedInUser();
   return (
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.avatar, { width: size, height: size, backgroundColor: palette.primary }, look.neo && { borderWidth: 2, borderColor: palette.ink }, look.owl && { borderRadius: Math.round(size * 0.34) }]}
+    >
+      <Text style={[styles.avatarText, { color: palette.onPrimary }, look.owl && styles.owlAvatarText]}>{initials(user.name)}</Text>
+    </View>
+  );
+}
+
+/** Who is signed in: initials, name, email and badges (role and tuition, unless `badges` replaces them). */
+export function ProfileHeader({ badges }: { badges?: React.ReactNode }) {
+  const palette = usePalette();
+  const look = useLook();
+  const plain = usePlainLook();
+  const user = useSignedInUser();
+  return (
     <Card>
       <View style={styles.identity} accessible accessibilityLabel={`${user.name}, ${user.email}`}>
-        <View style={[styles.avatar, { backgroundColor: palette.primary }, look.neo && { borderWidth: 2, borderColor: palette.ink }]}>
-          <Text style={[styles.avatarText, { color: palette.onPrimary }]}>{initials(user.name)}</Text>
-        </View>
+        {/* Student owl look: the avatar sits in the sky header, beside the owl (teacher and tuition keep it here). */}
+        {look.owl && !plain ? null : <Avatar />}
         <View style={styles.flex}>
           <Text style={[styles.name, { color: palette.foreground }]} numberOfLines={1}>
             {user.name}
@@ -258,6 +280,7 @@ const styles = StyleSheet.create({
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 20, fontWeight: '800' },
+  owlAvatarText: { fontFamily: OwlFont.heading.semibold, fontSize: 24, fontWeight: 'normal' },
   name: { fontSize: 18, fontWeight: '800' },
   email: { fontSize: 14, marginTop: 1 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },

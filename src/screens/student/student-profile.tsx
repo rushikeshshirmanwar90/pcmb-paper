@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '@/components/app-text';
-import { AccountSettings, ProfileHeader } from '@/components/account-section';
+import { AccountSettings, Avatar, ProfileHeader } from '@/components/account-section';
 import { Badge, Button, Card, Icon, ListRow, Muted, Notice, SectionTitle, Screen, useLoad, usePalette, type IconName } from '@/components/kit';
 import { PROGRAM_LABELS, programOf } from '@/constants/school';
 import { useSignedInUser } from '@/context/auth-context';
@@ -10,6 +10,9 @@ import { classRemindersOn, classRemindersSupported, setClassReminders } from '@/
 import { studentApi } from '@/services/student-api';
 import { tuitionApi } from '@/services/tuition-api';
 import { face } from '@/design/type';
+import { owlTips } from '@/design/owl-tips';
+import { OwlMood } from '@/design/owl-tokens';
+import { useEngagement } from '@/engagement/engagement-provider';
 import { useVibrationSetting } from '@/design/haptics';
 import { PatternBackdrop } from '@/design/illustrations';
 import { Neo } from '@/design/tokens';
@@ -28,12 +31,17 @@ export function StudentProfileScreen() {
   const batch = overview.data?.batch ?? null;
   const subjects = overview.data?.subjects ?? [];
   const t = tuition.data;
+  const streak = useEngagement().me?.streak.current ?? 0;
 
   return (
     <Screen
       title="Profile"
       subtitle="You, your settings, help and your account"
       headerArt={<PatternBackdrop />}
+      owl={OwlMood.profile}
+      owlWidth={112}
+      headerLeading={<Avatar size={64} />}
+      owlTips={owlTips('profile', [streak > 1 ? `${streak}-day streak. Keep it up!` : null, `Hoot hoot, ${user.name.split(' ')[0]}!`])}
       onRefresh={() => {
         overview.refresh();
         tuition.refresh();

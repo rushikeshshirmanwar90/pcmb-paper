@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
-import { Button, Card, EmptyView, ErrorView, Icon, Screen, SectionTitle, StatusChip, useLoad, usePalette, Muted, type IconName } from '@/components/kit';
+import { Button, Card, EmptyView, ErrorView, Icon, IconTile, Screen, SectionTitle, StatusChip, SubjectTile, Tag, useLoad, usePalette, Muted, type IconName } from '@/components/kit';
 import { SkeletonCard } from '@/components/states';
 import { SubjectChips } from '@/components/subject-chips';
-import { NeoTag } from '@/design/neo-kit';
-import { SubjectMark } from '@/design/illustrations';
+import { owlTips } from '@/design/owl-tips';
+import { OwlMood } from '@/design/owl-tokens';
 import { useTabNavigation } from '@/context/tab-context';
 import { useTabDataVersion } from '@/context/data-version';
 import {
@@ -26,7 +26,7 @@ import { TestRunner } from '@/screens/student/test-runner';
 import { dayLabel } from '@/services/school-api';
 import { studentApi } from '@/services/student-api';
 import { face } from '@/design/type';
-import { Neo } from '@/design/tokens';
+import { shape } from '@/design/student-shape';
 
 
 const time = (iso: string) => new Date(iso).getTime();
@@ -57,7 +57,19 @@ export function StudentTestsScreen() {
   const past = withKind.filter((x) => x.kind === 'done' || x.kind === 'missed' || x.kind === 'closed').sort((a, b) => time(b.test.opensAt) - time(a.test.opensAt));
 
   return (
-    <Screen title="Tests" subtitle="Your batch's tests and results" onRefresh={refresh} refreshing={refreshing}>
+    <Screen
+      title="Tests"
+      subtitle="Your batch's tests and results"
+      onRefresh={refresh}
+      refreshing={refreshing}
+      owl={OwlMood.tests}
+      owlWidth={104}
+      owlTips={owlTips('tests', [
+        toDo[0]?.closesAt ? `${toDo[0].title} closes ${untilLabel(toDo[0].closesAt, now)}.` : null,
+        toDo.length > 1 ? `${toDo.length} tests to take.` : null,
+        !toDo.length && upcoming[0] ? `Your next test opens ${whenLabel(upcoming[0].opensAt, now)}.` : null,
+      ])}
+    >
       {loading ? (
         <>
           <SkeletonCard rows={2} label="your tests" />
@@ -153,7 +165,7 @@ function TestCard({ test, kind, now, prominent, onOpen }: { test: ListedTest; ki
   return (
     <Card style={styles.card}>
       <View style={styles.cardTop}>
-        <SubjectMark subject={test.subject} icon={subjectIcon(test.subject)} ink={palette.ink} fill={palette.primarySoft} />
+        <SubjectTile subject={test.subject} icon={subjectIcon(test.subject)} />
         <View style={styles.flex}>
           <Text style={[styles.cardTitle, { color: palette.foreground }]} numberOfLines={2} textBreakStrategy="balanced">
             {test.title}
@@ -202,7 +214,7 @@ function UpcomingRow({ test, now, last }: { test: ListedTest; now: number; last:
     <View
       accessible
       accessibilityLabel={`${test.title}, opens ${whenLabel(test.opensAt, now)}. ${factsLine(test)}. You can start it once it opens.`}
-      style={[styles.row, !last && { borderBottomWidth: Neo.border.width, borderBottomColor: palette.border }]}
+      style={[styles.row, !last && { borderBottomWidth: shape.divider, borderBottomColor: palette.border }]}
     >
       <IconTile icon={{ ios: 'calendar', android: 'event_upcoming' }} tone="neutral" />
       <View style={styles.flex}>
@@ -234,9 +246,9 @@ function PastRow({ test, kind, onOpen, last }: { test: ListedTest; kind: Kind; o
       accessibilityRole="button"
       accessibilityLabel={`${test.title}, ${status}. ${action.label}`}
       onPress={() => onOpen(test.id)}
-      style={({ pressed }) => [styles.row, !last && { borderBottomWidth: Neo.border.width, borderBottomColor: palette.border }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, !last && { borderBottomWidth: shape.divider, borderBottomColor: palette.border }, pressed && styles.pressed]}
     >
-      <SubjectMark subject={test.subject} icon={subjectIcon(test.subject)} ink={palette.ink} fill={kind === 'done' ? palette.primarySoft : palette.secondary} />
+      <SubjectTile subject={test.subject} icon={subjectIcon(test.subject)} tone={kind === 'done' ? 'primary' : 'neutral'} />
       <View style={styles.flex}>
         <Text style={[styles.rowTitle, { color: palette.foreground }]} numberOfLines={2}>
           {test.title}
@@ -251,7 +263,7 @@ function PastRow({ test, kind, onOpen, last }: { test: ListedTest; kind: Kind; o
         ) : null}
       </View>
       {score !== null && percent !== null ? (
-        <NeoTag label={`${score}/${test.maxScore}`} tone={percent >= 70 ? 'success' : percent >= 40 ? 'primarySoft' : 'dangerSoft'} accessibilityLabel={`${score} of ${test.maxScore}, ${percent} percent`} />
+        <Tag label={`${score}/${test.maxScore}`} tone={percent >= 70 ? 'success' : percent >= 40 ? 'primarySoft' : 'dangerSoft'} accessibilityLabel={`${score} of ${test.maxScore}, ${percent} percent`} />
       ) : kind === 'missed' ? (
         <StatusChip kind="missed" />
       ) : (
@@ -259,16 +271,6 @@ function PastRow({ test, kind, onOpen, last }: { test: ListedTest; kind: Kind; o
       )}
       <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color={palette.mutedForeground} size={16} />
     </Pressable>
-  );
-}
-
-/** A subject's icon on a soft square, so lists scan by subject. */
-function IconTile({ icon, tone = 'primary' }: { icon: IconName; tone?: 'primary' | 'neutral' }) {
-  const palette = usePalette();
-  return (
-    <View style={[styles.tile, { backgroundColor: tone === 'primary' ? palette.primarySoft : palette.secondary, borderColor: palette.ink }]}>
-      <Icon name={icon} color={tone === 'primary' ? palette.primary : palette.mutedForeground} size={19} />
-    </View>
   );
 }
 
@@ -289,7 +291,7 @@ const styles = StyleSheet.create({
   scoreCol: { alignItems: 'flex-end', gap: 4 },
   score: { fontSize: 16, fontFamily: face.heavy, fontVariant: ['tabular-nums'] },
   scoreOf: { fontSize: 13, fontFamily: face.semibold },
-  tile: { width: 40, height: 40, borderRadius: Neo.radius.sm, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 40, height: 40, borderRadius: shape.radius.sm, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   rowChips: { marginTop: 6 },
   strong: { fontFamily: face.bold },
@@ -310,7 +312,7 @@ function MutedAccess({ tests, onOpen, onRefresh }: { tests: ListedTest[]; onOpen
             onPress={() => onOpen(test.id)}
             style={({ pressed }) => [styles.cardTop, pressed && styles.pressed]}
           >
-            <SubjectMark subject={test.subject} icon={subjectIcon(test.subject)} ink={palette.ink} fill={palette.secondary} />
+            <SubjectTile subject={test.subject} icon={subjectIcon(test.subject)} tone="neutral" />
             <View style={styles.flex}>
               <Text style={[styles.cardTitle, { color: palette.foreground }]} numberOfLines={2}>
                 {test.title}

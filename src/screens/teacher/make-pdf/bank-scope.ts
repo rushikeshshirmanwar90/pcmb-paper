@@ -105,6 +105,10 @@ export function bankMissing(scope: BankScope): string | null {
   return null;
 }
 
+/** Whether PYQs are among the chosen sources (alone, or with Regular), so PYQ years apply. */
+export const hasPyqSource = (scope: Pick<BankScope, 'source' | 'sources'>) =>
+  scope.sources ? scope.sources.includes('pyq') : scope.source === 'pyq';
+
 /** The body the make-pdf endpoints take. */
 export function bankBody(scope: BankScope): Record<string, unknown> {
   return {
@@ -115,7 +119,8 @@ export function bankBody(scope: BankScope): Record<string, unknown> {
     source: scope.sources?.length ? scope.sources : scope.source,
     chapters: scope.chapters,
     topics: scope.topics,
-    years: (scope.sources ? scope.sources.length === 1 && scope.sources[0] === 'pyq' : scope.source === 'pyq') ? scope.years : [],
+    // Years whenever PYQs are among the sources: with Regular too, they keep only those years' PYQs.
+    years: hasPyqSource(scope) ? scope.years : [],
     ...(scope.search?.trim() ? { search: scope.search.trim() } : {}),
     ...(scope.levels?.length ? { levels: scope.levels } : {}),
   };

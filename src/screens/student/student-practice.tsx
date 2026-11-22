@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
 import { useRouter } from 'expo-router';
-import { Button, Card, ErrorView, Icon, Screen, SectionTitle, StatusChip, useLoad, usePalette } from '@/components/kit';
-import { NeoTag } from '@/design/neo-kit';
+import { Button, Card, ErrorView, Icon, Screen, SectionTitle, StatusChip, Tag, useLoad, usePalette } from '@/components/kit';
+import { useLook } from '@/design/look';
+import { OwlLink, OwlCard, OwlText } from '@/design/owl-kit';
+import { useEngagement } from '@/engagement/engagement-provider';
 import { SkeletonCard, StaleNotice } from '@/components/states';
 import { programOf, programSubjects, questionBankOf, type SchoolSubject } from '@/constants/school';
 import { useSignedInUser } from '@/context/auth-context';
@@ -16,7 +18,9 @@ import { handOffAssessment, type FlowView } from '@/screens/student/self-assessm
 import { dayLabel } from '@/services/school-api';
 import { studentApi, type AssessmentSummary } from '@/services/student-api';
 import { face } from '@/design/type';
-import { Neo } from '@/design/tokens';
+import { shape } from '@/design/student-shape';
+import { owlTips } from '@/design/owl-tips';
+import { OwlMood } from '@/design/owl-tokens';
 
 /** The tab's key in role-tabs. */
 export const PRACTICE_TAB = 'practice';
@@ -48,6 +52,11 @@ export function StudentPracticeScreen() {
   // Self-assessments are made from the question bank too, so they load only with one.
   const assessments = useLoad(() => studentApi.assessments(), [version], { enabled: hasBank, cacheKey: 'self-assessments' });
   const last = useLoad(() => loadLastPractised(user.id), [user.id, version], { enabled: hasBank });
+  // For the owl's tips only: the weakest topic (the same overview Home loads) and today's practice XP.
+  const overview = useLoad(() => studentApi.overview(), [version], { enabled: hasBank });
+  const me = useEngagement().me;
+  const weakest = overview.data?.insight.weak[0] ?? null;
+  const practiceLeft = me ? Math.max(0, me.today.practiceCap - me.today.practiceXp) : null;
 
   // New tests start where the student was just working: the subject they practised, else the one they tested last.
   const lastSubject = last.data && subjects.includes(last.data.subject) ? last.data.subject : null;
@@ -73,6 +82,14 @@ export function StudentPracticeScreen() {
     <Screen
       title="Practice"
       subtitle="Pick topics and practise"
+      owl={OwlMood.practice}
+      owlWidth={96}
+      owlTips={owlTips('practice', [
+        weakest ? `Try ${weakest.topic || weakest.chapter} next. It needs work.` : null,
+        practiceLeft ? `${practiceLeft} practice XP left today.` : null,
+        last.data ? `Pick up ${last.data.topic ?? last.data.chapter} where you left off.` : null,
+        going.length ? `${going.length} practice test${going.length === 1 ? '' : 's'} to finish.` : null,
+      ])}
       // Nothing loads without a question bank, so there's nothing to refresh.
       onRefresh={hasBank ? assessments.refresh : undefined}
       refreshing={assessments.refreshing}
@@ -81,8 +98,8 @@ export function StudentPracticeScreen() {
         <PracticeUnavailable program={program} />
       ) : (
         <>
-          {/* 1. The tab's one job, at the top: subject → topics → Include PYQs → start. */}
-          <Button label="Start practice" size="lg" icon={{ ios: 'play.fill', android: 'play_arrow' }} onPress={newTest} accessibilityLabel="Start practice: pick a subject and topics" />
+          {/* 1. The tab's one job, at the top: subject → topics → Include PYQs → start. Owl: on the gold "Start practice" panel. */}
+          <StartPanel onStart={newTest} />
 
           {/* 2. Continue: tests left part-way; with none, the topic practised last. */}
           {going.length ? (
@@ -143,7 +160,7 @@ function TestRow({ title, meta, trailing, last, onPress }: { title: string; meta
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${meta}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, !last && { borderBottomWidth: Neo.border.width, borderBottomColor: palette.border }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, !last && { borderBottomWidth: shape.divider, borderBottomColor: palette.border }, pressed && styles.pressed]}
     >
       <View style={styles.flex}>
         <Text style={[styles.rowTitle, { color: palette.foreground }]} numberOfLines={2} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out">
@@ -167,15 +184,34 @@ function ResultRow({ a, last, onOpen }: { a: AssessmentSummary; last: boolean; o
     <TestRow
       title={a.title}
       meta={`${a.subject} · ${dayLabel(a.submittedAt ?? a.createdAt)}${weak ? ` · ${weak} weak topic${weak === 1 ? '' : 's'}` : ''}`}
-      trailing={<NeoTag label={`${strength}%`} tone={strength >= 70 ? 'success' : strength >= 40 ? 'primarySoft' : 'dangerSoft'} accessibilityLabel={`${strength}% strength`} />}
+      trailing={<Tag label={`${strength}%`} tone={strength >= 70 ? 'success' : strength >= 40 ? 'primarySoft' : 'dangerSoft'} accessibilityLabel={`${strength}% strength`} />}
       last={last}
       onPress={onOpen}
     />
   );
 }
 
+/** The start button. Owl look: on the reference's goldSoft panel with its title and one line. */
+function StartPanel({ onStart }: { onStart: () => void }) {
+  const owl = useLook().owl;
+  const button = <Button label="Start practice" size="lg" icon={{ ios: 'play.fill', android: 'play_arrow' }} onPress={onStart} accessibilityLabel="Start practice: pick a subject and topics" />;
+  if (!owl) return button;
+  return (
+    <OwlCard tone="goldSoft" style={styles.startPanel}>
+      <OwlText variant="cardTitle" accessibilityRole="header">
+        Start practice
+      </OwlText>
+      <OwlText variant="meta" muted>
+        Pick a subject and topics, with or without PYQs.
+      </OwlText>
+      {button}
+    </OwlCard>
+  );
+}
+
 function SeeAll({ count, onPress }: { count: number; onPress: () => void }) {
   const palette = usePalette();
+  if (useLook().owl) return <OwlLink label="See all" accessibilityLabel={`See all ${count} results`} onPress={onPress} />;
   return (
     <Pressable
       accessibilityRole="button"
@@ -193,6 +229,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.7 },
   group: { gap: 8 },
+  startPanel: { gap: 10 },
   listCard: { paddingVertical: 0 },
   summary: { gap: 12, padding: 16 },
   summaryTop: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
@@ -205,7 +242,7 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   rowAccuracy: { fontSize: 13, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
-  tile: { width: 40, height: 40, borderRadius: Neo.radius.md, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 40, height: 40, borderRadius: shape.radius.md, alignItems: 'center', justifyContent: 'center' },
   meta: { fontSize: 13, lineHeight: 18, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 60 },
   rowTitle: { fontSize: 15, lineHeight: 20, fontFamily: face.semibold },
@@ -217,6 +254,6 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   actions: { gap: 10, marginTop: 4 },
   seeAll: { minHeight: 32, justifyContent: 'center' },
-  seeAllText: { fontSize: 14, fontFamily: face.bold, textDecorationLine: 'underline' },
+  seeAllText: { fontSize: 14, fontFamily: face.bold, textDecorationLine: shape.link },
   inlineLoading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 20 },
 });

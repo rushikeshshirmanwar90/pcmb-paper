@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
 import { useRouter } from 'expo-router';
-import { Button, Card, DetailSheet, EmptyView, ErrorView, Icon, Muted, Notice, Screen, SectionTitle, StatusChip, useLoad, usePalette, type IconName } from '@/components/kit';
+import { Button, Card, DetailSheet, EmptyView, ErrorView, Icon, Muted, Notice, Screen, SectionTitle, StatusChip, Tag, useLoad, usePalette, useTextStyles, type IconName } from '@/components/kit';
 import { SubjectChips } from '@/components/subject-chips';
 import { PatternBackdrop, SubjectMark } from '@/design/illustrations';
-import { NeoTag, NeoText } from '@/design/neo-kit';
+import { useLook } from '@/design/look';
+import { OwlImage } from '@/design/owl-art';
+import { OwlIconTile, OwlLink } from '@/design/owl-kit';
+import { OwlMood } from '@/design/owl-tokens';
 import type { StatusKind } from '@/design/status';
 import { SkeletonCard, StaleNotice } from '@/components/states';
 import { programOf, questionBankOf, SCHOOL_SUBJECTS, WEEKDAY_NAMES, type SchoolSubject } from '@/constants/school';
@@ -56,6 +59,7 @@ export function StudentHomeScreen() {
   const { goToTab } = useTabNavigation();
   const router = useRouter();
   const clock = useNow();
+  const owl = useLook().owl;
   // The overview's open tests don't say whether one is under way, so the
   // student's test list (which does) loads alongside it. If that list fails,
   // the tests still show, with a neutral "Open test" instead of a guess.
@@ -92,6 +96,9 @@ export function StudentHomeScreen() {
     .sort(byUrgency);
   const upNextClass = data?.batch ? nextClass(data.week, new Date(now)) : null;
 
+  // What the owl says when tapped: only true things from this screen's data, never guilt or fake urgency.
+  const tips = homeTips({ test: toTake[0] ?? null, now, me: engagement.me, weak: data?.insight.weak[0] ?? null });
+
   // "Wednesday, 4 November · NEET 2027 Morning": today's date sets the scene for Today below.
   const date = new Date(clock).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -100,6 +107,8 @@ export function StudentHomeScreen() {
       title={`Hello, ${user.name.split(' ')[0]}`}
       subtitle={`${date} · ${data?.batch ? data.batch.name : user.tuition.name}`}
       headerArt={<PatternBackdrop />}
+      owl={OwlMood.home}
+      owlTips={tips}
       onRefresh={refreshAll}
       refreshing={refreshing}
     >
@@ -151,7 +160,7 @@ export function StudentHomeScreen() {
           {/* Today: where the day stands, class by class; the week is a tap away. */}
           {data.batch ? (
             <>
-              <SectionTitle title="Today" />
+              <SectionTitle title="Today" action={owl ? <OwlLink label="Week" accessibilityLabel={`Weekly timetable, ${weekSummary(data.week)}`} onPress={() => setShowWeek(true)} /> : undefined} />
               <TodayCard today={data.today} week={data.week} now={clock} onShowWeek={() => setShowWeek(true)} />
             </>
           ) : null}
@@ -171,6 +180,20 @@ export function StudentHomeScreen() {
       {openTest ? <TestRunner testId={openTest} onClose={() => setOpenTest(null)} /> : null}
     </Screen>
   );
+}
+
+/** The Home owl's tips, most useful first; the last one always applies. */
+function homeTips({ test, now, me, weak }: { test: ListedTest | null; now: number; me: ReturnType<typeof useEngagement>['me']; weak: TopicStat | null }): string[] {
+  const tips: string[] = [];
+  if (test?.closesAt && closesSoon(test, now)) tips.push(`Your test closes ${untilLabel(test.closesAt, now)}.`);
+  if (me) {
+    const left = Math.max(0, me.today.goal - me.today.xp);
+    tips.push(me.today.goalMet ? "Today's goal is done. Hoot hoot!" : `Hoot! ${left} XP to today's goal.`);
+    if (me.streak.current > 1) tips.push(`${me.streak.current}-day streak. Keep it up!`);
+  }
+  if (weak) tips.push(`Try a few PYQs on ${weak.topic || weak.chapter}.`);
+  tips.push('Small steps, big marks.');
+  return tips;
 }
 
 // ─── Next up ───────────────────────────────────────────────────────────────
@@ -196,6 +219,10 @@ function testStatus(kind: TestKind, soon: boolean): { kind: StatusKind; word: st
  */
 function NextTestCard({ test, now, more, onOpen, onMore }: { test: ListedTest; now: number; more: ListedTest[]; onOpen: (id: string) => void; onMore: () => void }) {
   const palette = usePalette();
+  const t = useTextStyles();
+  const owl = useLook().owl;
+  // Closing soon: owl says it in orange ink (calm, never red); neo in ink with a warning icon.
+  const soonColor = owl ? palette.dangerInk : palette.warningInk;
   const kind = kindOf(test, now);
   const action = ACTIONS[kind];
   const soon = closesSoon(test, now);
@@ -209,17 +236,17 @@ function NextTestCard({ test, now, more, onOpen, onMore }: { test: ListedTest; n
           {status ? <StatusChip kind={status.kind} word={status.word} /> : null}
           <SubjectChips subjects={test.subject || 'Mixed'} />
         </View>
-        <NeoText variant="heading">{test.title}</NeoText>
+        <Text style={[owl ? t.title : t.heading, { color: palette.foreground }]}>{test.title}</Text>
         <Text style={[styles.meta, { color: palette.mutedForeground }]}>
           {[test.teacher.name, `${test.questionCount} questions`, `${test.durationMinutes} min`, `${test.maxScore} marks`].join(' · ')}
         </Text>
         <View style={styles.timing}>
           <Icon
             name={{ ios: soon ? 'clock.badge.exclamationmark' : 'clock', android: soon ? 'hourglass_top' : 'schedule' }}
-            color={soon ? palette.warningInk : palette.mutedForeground}
+            color={soon ? soonColor : palette.mutedForeground}
             size={15}
           />
-          <Text style={[styles.meta, { color: soon ? palette.foreground : palette.mutedForeground }, soon && styles.strong]}>{timing}</Text>
+          <Text style={[styles.meta, { color: soon ? (owl ? soonColor : palette.foreground) : palette.mutedForeground }, soon && (owl ? styles.heavy : styles.strong)]}>{timing}</Text>
         </View>
         {action ? (
           <Button label={action.label} icon={action.icon} onPress={() => onOpen(test.id)} accessibilityLabel={`${action.label}: ${test.title}`} style={styles.heroButton} />
@@ -239,6 +266,8 @@ function NextTestCard({ test, now, more, onOpen, onMore }: { test: ListedTest; n
 
 function NextClassCard({ next }: { next: NextClass }) {
   const palette = usePalette();
+  const t = useTextStyles();
+  const owl = useLook().owl;
   const { entry, inDays, ongoing } = next;
   const when = ongoing
     ? `On now · until ${formatTime(entry.end)}`
@@ -249,10 +278,8 @@ function NextClassCard({ next }: { next: NextClass }) {
       <View accessible accessibilityLabel={`${ongoing ? 'Class on now' : 'Next class'}: ${entry.subject}, ${when}${details ? `, ${details}` : ''}`} style={styles.hero}>
         <StatusChip kind={ongoing ? 'live' : 'upcoming'} word={ongoing ? 'Class on now' : 'Next class'} />
         <View style={styles.classTitle}>
-          <SubjectMark subject={entry.subject} size={40} icon={subjectIcon(entry.subject)} ink={palette.ink} fill={palette.primarySoft} />
-          <NeoText variant="heading" style={styles.flex}>
-            {entry.subject}
-          </NeoText>
+          {owl ? <OwlIconTile icon={subjectIcon(entry.subject)} /> : <SubjectMark subject={entry.subject} size={40} icon={subjectIcon(entry.subject)} ink={palette.ink} fill={palette.primarySoft} />}
+          <Text style={[owl ? t.title : t.heading, styles.flex, { color: palette.foreground }]}>{entry.subject}</Text>
         </View>
         <Text style={[styles.meta, { color: palette.foreground }]}>{when}</Text>
         {details ? <Text style={[styles.meta, { color: palette.mutedForeground }]}>{details}</Text> : null}
@@ -264,16 +291,17 @@ function NextClassCard({ next }: { next: NextClass }) {
 /** A tappable row across the foot of a card, under a hairline. */
 function FooterRow({ icon, title, subtitle, onPress, accessibilityLabel, bare = false }: { icon?: IconName; title: string; subtitle?: string; onPress: () => void; accessibilityLabel?: string; /** The card's only row: no hairline above. */ bare?: boolean }) {
   const palette = usePalette();
+  const look = useLook();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      style={({ pressed }) => [styles.footerRow, { borderTopColor: palette.border }, bare && styles.bare, pressed && { backgroundColor: palette.muted }]}
+      style={({ pressed }) => [styles.footerRow, { borderTopColor: palette.border }, look.owl && styles.owlFooterRow, bare && styles.bare, pressed && { backgroundColor: palette.muted }]}
     >
       {icon ? <Icon name={icon} color={palette.inkSoft} size={18} /> : null}
       <View style={styles.flex}>
-        <Text style={[styles.footerTitle, { color: palette.foreground }]}>{title}</Text>
+        <Text style={[styles.footerTitle, look.owl && styles.owlFooterTitle, { color: palette.foreground }]}>{title}</Text>
         {subtitle ? (
           <Text style={[styles.meta, { color: palette.mutedForeground }]} numberOfLines={1}>
             {subtitle}
@@ -301,6 +329,7 @@ const STATE_LABEL: Record<ClassState, { label: string; kind: StatusKind } | null
  */
 function TodayCard({ today, week, now, onShowWeek }: { today: TimetableEntry[]; week: TimetableEntry[]; now: number; onShowWeek: () => void }) {
   const rows = todayStates(today, new Date(now));
+  const owl = useLook().owl;
   return (
     <Card style={styles.flush}>
       {rows.length ? (
@@ -314,23 +343,38 @@ function TodayCard({ today, week, now, onShowWeek }: { today: TimetableEntry[]; 
           <Muted>No classes today.</Muted>
         </View>
       )}
-      <FooterRow
-        icon={{ ios: 'calendar', android: 'calendar_month' }}
-        title="Weekly timetable"
-        subtitle={week.length ? `${week.length} class${week.length === 1 ? '' : 'es'} a week` : 'No classes added yet'}
-        onPress={onShowWeek}
-      />
+      {owl ? null : <FooterRow icon={{ ios: 'calendar', android: 'calendar_month' }} title="Weekly timetable" subtitle={weekSummary(week)} onPress={onShowWeek} />}
     </Card>
   );
 }
 
+const weekSummary = (week: TimetableEntry[]) => (week.length ? `${week.length} class${week.length === 1 ? '' : 'es'} a week` : 'No classes added yet');
+
+/**
+ * Owl look's rail mark (Home reference): done → green disc with a white
+ * check; on now → a thick gold ring; next and later → a thin beige ring.
+ */
+function OwlRailDot({ state }: { state: ClassState }) {
+  const palette = usePalette();
+  if (state === 'done') {
+    return (
+      <View style={[styles.owlDot, { backgroundColor: palette.success }]}>
+        <Icon name={{ ios: 'checkmark', android: 'check' }} color={palette.onPrimary} size={13} />
+      </View>
+    );
+  }
+  return <View style={[styles.owlDot, { backgroundColor: palette.card, borderColor: state === 'now' ? palette.warning : palette.border, borderWidth: state === 'now' ? 6 : 2 }]} />;
+}
+
 function TodayRow({ entry, state, last }: { entry: TimetableEntry; state: ClassState; last: boolean }) {
   const palette = usePalette();
+  const owl = useLook().owl;
   const status = STATE_LABEL[state];
   const done = state === 'done';
   const details = [entry.batch.venue, entry.teacher.name, entry.note || null].filter(Boolean).join(' · ');
-  const bubble =
-    state === 'done' ? (
+  const bubble = owl ? (
+    <OwlRailDot state={state} />
+  ) : state === 'done' ? (
       <Bubble size={20} variant="filled" color={palette.borderStrong}>
         <Icon name={{ ios: 'checkmark', android: 'check' }} color={palette.foreground} size={11} />
       </Bubble>
@@ -345,10 +389,10 @@ function TodayRow({ entry, state, last }: { entry: TimetableEntry; state: ClassS
     <View
       accessible
       accessibilityLabel={`${entry.subject}, ${formatTime(entry.start)} to ${formatTime(entry.end)}${details ? `, ${details}` : ''}${status ? `. ${status.label}` : ''}`}
-      style={styles.todayRow}
+      style={[styles.todayRow, owl && styles.owlTodayRow, owl && done && styles.owlDone]}
     >
-      <View style={styles.timeCol}>
-        <Text style={[styles.time, { color: done ? palette.mutedForeground : palette.foreground }]}>{formatTime(entry.start)}</Text>
+      <View style={[styles.timeCol, owl && styles.owlTimeCol]}>
+        <Text style={[styles.time, owl && styles.heavy, { color: done && !owl ? palette.mutedForeground : palette.foreground }]}>{formatTime(entry.start)}</Text>
         <Text style={[styles.timeEnd, { color: palette.mutedForeground }]}>{formatTime(entry.end)}</Text>
       </View>
       <View style={styles.rail}>
@@ -357,7 +401,7 @@ function TodayRow({ entry, state, last }: { entry: TimetableEntry; state: ClassS
       </View>
       <View style={[styles.flex, !last && styles.todayGap]}>
         <View style={styles.subjectRow}>
-          <Text style={[styles.subject, { color: done ? palette.mutedForeground : palette.foreground }]} numberOfLines={1}>
+          <Text style={[styles.subject, owl && styles.heavy, { color: done && !owl ? palette.mutedForeground : palette.foreground }]} numberOfLines={1}>
             {entry.subject}
           </Text>
           {status ? <StatusChip kind={status.kind} word={status.label} /> : null}
@@ -397,6 +441,8 @@ type Practise = ((subject: SchoolSubject, chapter: string, topic: string) => voi
  */
 function NeedsWorkCard({ insight, onPractise }: { insight: StudentOverview['insight']; onPractise: Practise }) {
   const palette = usePalette();
+  const t = useTextStyles();
+  const owl = useLook().owl;
   const last = insight.lastResult;
   const weak = insight.weak.slice(0, WEAK_ON_HOME);
   const total = insight.weak.length;
@@ -405,11 +451,23 @@ function NeedsWorkCard({ insight, onPractise }: { insight: StudentOverview['insi
   const practiseFirst = first && firstSubject && onPractise ? () => onPractise(firstSubject, first.chapter, first.topic) : null;
   return (
     <Card style={styles.progressCard}>
-      {first ? (
+      {first && owl ? (
+        // Owl: the reading owl, "N topics to fix" and a compact gold Practise on one row.
+        <View style={styles.owlFixHead}>
+          <OwlImage name="reading" width={62} />
+          <View style={styles.flex}>
+            <Text accessibilityRole="header" style={[t.heading, styles.owlFixTitle, { color: palette.foreground }]}>
+              {total} topic{total === 1 ? '' : 's'} to fix
+            </Text>
+            <Text style={[styles.meta, { color: palette.mutedForeground }]}>Start with {first.topic || first.chapter}. A few PYQs a day moves it.</Text>
+          </View>
+          {practiseFirst ? <Button label="Practise" variant="tonal" size="sm" onPress={practiseFirst} accessibilityLabel={`Practise ${first.topic || first.chapter}`} /> : null}
+        </View>
+      ) : first ? (
         <View style={styles.fixHead}>
-          <NeoText variant="subheading" accessibilityRole="header">
+          <Text accessibilityRole="header" style={[t.subheading, { color: palette.foreground }]}>
             {total} topic{total === 1 ? '' : 's'} to fix
-          </NeoText>
+          </Text>
           <Text style={[styles.meta, { color: palette.mutedForeground }]}>Start with {first.topic || first.chapter}. A few PYQs a day moves it.</Text>
           {practiseFirst ? (
             <Button
@@ -433,8 +491,8 @@ function NeedsWorkCard({ insight, onPractise }: { insight: StudentOverview['insi
 
       {weak.length ? (
         <View>
-          {weak.map((t) => (
-            <WeakTopicRow key={`${t.subject}|${t.chapter}|${t.topic}`} stat={t} onPractise={onPractise} />
+          {weak.map((topic) => (
+            <WeakTopicRow key={`${topic.subject}|${topic.chapter}|${topic.topic}`} stat={topic} onPractise={onPractise} first={topic === weak[0]} />
           ))}
         </View>
       ) : null}
@@ -443,36 +501,39 @@ function NeedsWorkCard({ insight, onPractise }: { insight: StudentOverview['insi
         <View
           accessible
           accessibilityLabel={`Last test, ${last.title}, ${dayLabel(last.submittedAt)}: ${last.score} of ${last.maxScore}`}
-          style={[styles.lastLine, { borderTopColor: palette.border }]}
+          style={[styles.lastLine, { borderTopColor: palette.border }, owl && styles.owlRule]}
         >
           <Text style={[styles.lastText, { color: palette.mutedForeground }]} numberOfLines={1}>
-            Last test · {last.title}
+            {owl ? `Last test: ${last.title} · ${last.score} / ${last.maxScore}` : `Last test · ${last.title}`}
           </Text>
-          <NeoTag label={`${last.score}/${last.maxScore}`} tone={scoreTone(last.score, last.maxScore)} />
+          {owl ? null : <Tag label={`${last.score}/${last.maxScore}`} tone={scoreTone(last.score, last.maxScore)} />}
         </View>
       ) : null}
     </Card>
   );
 }
 
-function WeakTopicRow({ stat, onPractise }: { stat: TopicStat; onPractise: Practise }) {
+function WeakTopicRow({ stat, onPractise, first }: { stat: TopicStat; onPractise: Practise; first: boolean }) {
   const palette = usePalette();
+  const owl = useLook().owl;
   const subject = asSubject(stat.subject);
   const name = stat.topic || stat.chapter;
   // The chapter says the subject well enough on screen; the spoken label names both.
   const where = stat.topic ? stat.chapter : stat.subject;
   const practise = subject && onPractise ? () => onPractise(subject, stat.chapter, stat.topic) : null;
+  // Owl: a target tile and the score in the details line ("Physics · 52% right so far"), as in the reference.
   const body = (
     <>
+      {owl ? <OwlIconTile icon={{ ios: 'scope', android: 'my_location' }} /> : null}
       <View style={styles.flex}>
-        <Text style={[styles.rowTitle, { color: palette.foreground }]} numberOfLines={2}>
+        <Text style={[styles.rowTitle, owl && styles.owlRowTitle, { color: palette.foreground }]} numberOfLines={2}>
           {name}
         </Text>
         <Text style={[styles.meta, { color: palette.mutedForeground }]} numberOfLines={1}>
-          {where}
+          {owl ? `${where} · ${stat.accuracy}% right so far` : where}
         </Text>
       </View>
-      <NeoTag label={`${stat.accuracy}%`} tone={scoreTone(stat.accuracy, 100)} accessibilityLabel={`${stat.accuracy} percent right so far`} />
+      {owl ? null : <Tag label={`${stat.accuracy}%`} tone={scoreTone(stat.accuracy, 100)} accessibilityLabel={`${stat.accuracy} percent right so far`} />}
       {practise ? <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color={palette.mutedForeground} size={16} /> : null}
     </>
   );
@@ -482,12 +543,12 @@ function WeakTopicRow({ stat, onPractise }: { stat: TopicStat; onPractise: Pract
       accessibilityRole="button"
       accessibilityLabel={`${label}. Practise in Practice`}
       onPress={practise}
-      style={({ pressed }) => [styles.weakRow, { borderTopColor: palette.border }, pressed && { backgroundColor: palette.muted }]}
+      style={({ pressed }) => [styles.weakRow, { borderTopColor: palette.border }, owl && styles.owlRule, owl && first && styles.bare, pressed && { backgroundColor: palette.muted }]}
     >
       {body}
     </Pressable>
   ) : (
-    <View accessible accessibilityLabel={label} style={[styles.weakRow, { borderTopColor: palette.border }]}>
+    <View accessible accessibilityLabel={label} style={[styles.weakRow, { borderTopColor: palette.border }, owl && styles.owlRule, owl && first && styles.bare]}>
       {body}
     </View>
   );
@@ -509,14 +570,33 @@ function SyllabusLink({ batch, onOpen }: { batch: NonNullable<StudentOverview['b
     { covered: 0, total: 0 }
   );
   const pct = totals.total ? Math.round((totals.covered / totals.total) * 100) : null;
+  const palette = usePalette();
+  const owl = useLook().owl;
+  const title = pct === null ? 'Syllabus' : `Syllabus covered ${pct}%`;
+  const label = `${pct === null ? 'Syllabus' : `Syllabus covered ${pct} percent`}. Opens the Syllabus tab`;
+  if (owl) {
+    // Owl: a flat goldSoft strip (no border, no shadow), map icon, one line, chevron.
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onOpen} style={({ pressed }) => [styles.owlStrip, { backgroundColor: palette.warningSoft }, pressed && styles.pressed]}>
+        <Icon name={{ ios: 'map', android: 'map' }} color={palette.foreground} size={18} />
+        <View style={styles.flex}>
+          <Text style={[styles.owlFooterTitle, { color: palette.foreground }]}>{title}</Text>
+          <Text style={[styles.metaSmall, { color: palette.mutedForeground }]} numberOfLines={1}>
+            By subject, and what was covered in class lately
+          </Text>
+        </View>
+        <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color={palette.mutedForeground} size={18} />
+      </Pressable>
+    );
+  }
   return (
     <Card style={styles.flush}>
       <FooterRow
         icon={{ ios: 'map', android: 'map' }}
-        title={pct === null ? 'Syllabus' : `Syllabus covered ${pct}%`}
+        title={title}
         subtitle="By subject, and what was covered in class lately"
         onPress={onOpen}
-        accessibilityLabel={`${pct === null ? 'Syllabus' : `Syllabus covered ${pct} percent`}. Opens the Syllabus tab`}
+        accessibilityLabel={label}
         bare
       />
     </Card>
@@ -529,6 +609,21 @@ const styles = StyleSheet.create({
   // Cards whose rows run edge to edge, e.g. a footer row under a hairline.
   flush: { padding: 0, gap: 0 },
   strong: { fontFamily: face.bold },
+  heavy: { fontFamily: face.heavy },
+  metaSmall: { fontSize: 12, lineHeight: 16 },
+
+  // Owl look (design/owl-handoff/reference/Home.dc.html)
+  owlFooterRow: { borderTopWidth: 1, minHeight: 0, paddingVertical: 12, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
+  owlFooterTitle: { fontSize: 14, lineHeight: 19, fontFamily: face.heavy },
+  owlTodayRow: { gap: 12 },
+  owlDone: { opacity: 0.7 },
+  owlTimeCol: { width: 64, alignItems: 'flex-end', paddingTop: 1 },
+  owlDot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  owlFixHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  owlFixTitle: { fontSize: 18, lineHeight: 23 },
+  owlRowTitle: { fontFamily: face.heavy, marginTop: 0 },
+  owlRule: { borderTopWidth: 1, paddingVertical: 12 },
+  owlStrip: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18 },
 
   hero: { padding: 16, gap: 8 },
   eyebrowRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },

@@ -1,13 +1,12 @@
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { MultiSelectDropdown } from '@/components/multi-select-dropdown';
-import { Button, Card, DetailRow, ErrorText, ErrorView, Field, Icon, Muted, Notice, SectionTitle, Segmented, SkeletonCards, SkeletonRows, useLoad, usePalette } from '@/components/kit';
+import { Button, Card, DetailRow, ErrorText, ErrorView, Field, Icon, Muted, Notice, SectionTitle, Segmented, SkeletonCards, useLoad, usePalette } from '@/components/kit';
 import { useCacheKeys } from '@/hooks/use-cache-keys';
 import { bumpDataVersion } from '@/context/data-version';
 import { FlowPage } from '@/screens/teacher/create-test/flow-page';
 import { useLeaveCreateTest, useTestDraft } from '@/screens/teacher/create-test/draft';
-import { deriveScope, isDerived, uniqueLabels } from '@/screens/teacher/create-test/scope';
+import { deriveScope, isDerived, printedClass } from '@/screens/teacher/create-test/scope';
 import { DateField } from '@/screens/teacher/date-field';
 import { durationProblem, marksProblem, maxMarks, scheduleProblem, suggestClosing, timeOf, withDay, withTime } from '@/screens/teacher/test-schedule';
 import { TimeField } from '@/screens/tuition/time-field';
@@ -20,8 +19,23 @@ import { DEFAULT_PAPER_STYLE } from '@/shared/paper-style';
 import { openPdf, pdfContentLabel, printPdf, sharePdf, type SavedPdf } from '@/services/pdf-library';
 import type { Question } from '@/types/pcmb';
 
-/** Create Test, page 2 of 2: who can take the test, and when, for how long and
- *  how it is marked. After the test is saved a PDF (questions + answer key) is
+const MINUTE = 60 * 1000;
+/** A new schedule's closing time until one is picked: an hour after opening. */
+const DEFAULT_WINDOW_MINUTES = 60;
+/** The longest time limit the server accepts for one attempt. */
+const MAX_TIME_LIMIT = 600;
+
+/** "1 h 30 min", "45 min", "2 h". */
+function minutesLabel(total: number) {
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return [h ? `${h} h` : '', m || !h ? `${m} min` : ''].filter(Boolean).join(' ');
+}
+
+/** Create Test, page 2 of 2: when the test opens and how it is marked. A
+ *  scheduled test runs from its opening to its closing time, with no separate
+ *  time limit; a test opened now asks for one. Every student of the selected batches can take it: there is no
+ *  student restriction or access approval to set up. After the test is saved a PDF (questions + answer key) is
  *  generated automatically and shown inline so the teacher can open, share or
  *  print it right away. */
 export function SetupScreen() {
@@ -37,33 +51,34 @@ export function SetupScreen() {
   const subject = subjects.join(', ');
   const ready = !!derived && subjects.every(s => derived.subjects.includes(s)) && !selectionProblem(draft.selections);
 
+  // Only to show how many students can take it; creating the test never waits for it.
   const audienceKey = draft.batchIds.slice().sort().join(',');
   const audience = useLoad(() => schoolApi.testAudience(draft.batchIds, subjects[0], subjects), [audienceKey, subject], { enabled: ready });
-  const students = audience.data?.students ?? [];
-  const labels = uniqueLabels(students);
-  const allowedOnly = draft.audienceMode === 'selected';
-  const picked = allowedOnly ? draft.studentIds : draft.excludedStudentIds;
-  const eligible = allowedOnly ? picked.length : Math.max(0, students.length - picked.length);
+  const batchNames = (batches.data ?? []).filter((b) => draft.batchIds.includes(b.id)).map((b) => b.name).join(', ');
 
-  const duration = Number(draft.minutes) || 0;
   const mode = draft.startMode ?? 'later';
   const opens = withTime(draft.date, draft.start);
-  const closes = draft.end ? withTime(draft.date, draft.end) : suggestClosing(opens, duration || 60);
+  // Until a closing time is picked, a scheduled test closes an hour after it opens.
+  const closes = draft.end ? withTime(draft.date, draft.end) : new Date(opens.getTime() + DEFAULT_WINDOW_MINUTES * MINUTE);
+  // A scheduled test has no separate time limit: the time between opening and closing is
+  // the time students get (the server allows at most 600 minutes per attempt).
+  const windowMinutes = Math.max(0, Math.round((closes.getTime() - opens.getTime()) / MINUTE));
+  const duration = mode === 'later' ? Math.min(windowMinutes, MAX_TIME_LIMIT) : Number(draft.minutes) || 0;
   const timing = () => mode === 'now'
     ? { startNow: true, closesAt: suggestClosing(new Date(), duration).toISOString() }
     : { startNow: false, opensAt: opens.toISOString(), closesAt: closes.toISOString() };
   const marksPer = Number(draft.correct) || 0;
   const negative = Number(draft.wrong) || 0;
 
+  // Opening now needs a typed time limit; a schedule only needs closing after opening.
   const timingProblem = () =>
     marksProblem(draft.correct, draft.wrong) ??
-    durationProblem(draft.minutes) ??
-    (mode === 'later' ? scheduleProblem({ mode, opensAt: opens, closesAt: closes, durationMinutes: duration }) : null);
+    (mode === 'now'
+      ? durationProblem(draft.minutes)
+      : scheduleProblem({ mode, opensAt: opens, closesAt: closes, durationMinutes: 0 }));
 
   const problem = () =>
     (!ready ? 'Finish subject selections on page 1.' : null) ??
-    (!audience.data ? 'Wait for the student list to load.' : null) ??
-    (allowedOnly && !draft.studentIds.length ? 'Select at least one allowed student.' : null) ??
     timingProblem();
 
   const [tried, setTried] = useState(false);
@@ -90,8 +105,9 @@ export function SetupScreen() {
         requestId: draft.requestId,
         batchId: draft.batchIds[0],
         batchIds: draft.batchIds,
-        audienceMode: draft.audienceMode,
-        ...(allowedOnly ? { studentIds: draft.studentIds } : { excludedStudentIds: draft.excludedStudentIds }),
+        // Open to every student of the selected batches: nobody left out, no approval needed.
+        audienceMode: 'all',
+        excludedStudentIds: [],
         title: draft.title.trim(),
         subject,
         subjects,
@@ -118,7 +134,7 @@ export function SetupScreen() {
             title: draft.title.trim(),
             questions: draft.questions,
             marksPerQuestion: marksPer,
-            standard: derived.standard,
+            standard: printedClass(derived.standard),
             subject: subjectHeader(deriveSubjects(draft.questions)),
             paper: { paperSet: '1', date: dayKey(new Date()), style: DEFAULT_PAPER_STYLE },
           },
@@ -203,16 +219,16 @@ export function SetupScreen() {
 
   // ── Setup form ───────────────────────────────────────────────────────────
   const marksError = tried ? marksProblem(draft.correct, draft.wrong) : null;
-  const durationError = tried ? durationProblem(draft.minutes) : null;
+  const durationError = tried && mode === 'now' ? durationProblem(draft.minutes) : null;
   const scheduleError =
-    tried && mode === 'later' && !marksError && !durationError
-      ? scheduleProblem({ mode, opensAt: opens, closesAt: closes, durationMinutes: duration })
+    tried && mode === 'later' && !marksError
+      ? scheduleProblem({ mode, opensAt: opens, closesAt: closes, durationMinutes: 0 })
       : null;
 
   return (
     <FlowPage
       title="New test"
-      subtitle="Step 2 of 2 · Who and when"
+      subtitle="Step 2 of 2 · When and marking"
       onBack={() => router.back()}
       onClose={leave}
       error={error}
@@ -238,44 +254,22 @@ export function SetupScreen() {
       ) : (
         <>
           <SectionTitle title="Who can take it" />
-          <Segmented
-            label="Who can take it"
-            options={[{ value: 'all', label: 'All students' }, { value: 'selected', label: 'Only some' }]}
-            value={draft.audienceMode}
-            onChange={(audienceMode) => update({ audienceMode })}
-          />
-          <Muted>
-            {allowedOnly
-              ? 'Only the students you choose can start. Others can request access.'
-              : 'All students in the selected batches, except those you exclude.'}
-          </Muted>
-          {audience.loading && !audience.data ? <SkeletonRows rows={3} label="Loading students" /> : null}
-          {audience.error && !audience.data ? <ErrorView message={audience.error} onRetry={audience.reload} /> : null}
-          {audience.data ? (
-            students.length ? (
-              <MultiSelectDropdown
-                key={draft.audienceMode}
-                label={allowedOnly ? 'Students who can take it' : 'Leave out (optional)'}
-                options={labels.map((l) => l.label)}
-                selected={labels.filter((l) => picked.includes(l.id)).map((l) => l.label)}
-                onSelect={(values) => {
-                  const ids = labels.filter((l) => values.includes(l.label)).map((l) => l.id);
-                  update(allowedOnly ? { studentIds: ids } : { excludedStudentIds: ids });
-                }}
-                placeholder={allowedOnly ? 'Choose students' : 'Nobody left out'}
-                emptyText="No students"
-                selectedLabel={(n) => `${n} student${n === 1 ? '' : 's'}`}
-                applyOnDone searchable showSelectedChips
-                icon={{ ios: 'person.2', android: 'group', web: 'group' }}
-              />
-            ) : (
-              <Notice tone="warning" text="No activated students are enrolled in these batches." />
-            )
-          ) : null}
-          <DetailRow label="Can take it" value={`${eligible} student${eligible === 1 ? '' : 's'}`} />
-          {tried && allowedOnly && !draft.studentIds.length ? (
-            <Notice tone="danger" text="Select at least one allowed student." />
-          ) : null}
+          <Card style={styles.audienceCard}>
+            <View style={[styles.audienceIcon, { backgroundColor: palette.successSoft }]}>
+              <Icon name={{ ios: 'person.3.fill', android: 'groups' }} color={palette.successInk} size={20} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={[styles.audienceTitle, { color: palette.foreground }]}>All students of the selected batches</Text>
+              <Text style={[styles.audienceText, { color: palette.mutedForeground }]}>
+                {batchNames ? `${batchNames}. ` : ''}No restrictions: every enrolled student can start the test without asking for access.
+              </Text>
+              {audience.data ? (
+                <Text style={[styles.audienceText, { color: palette.mutedForeground }]}>
+                  {audience.data.students.length} student{audience.data.students.length === 1 ? '' : 's'} can take it
+                </Text>
+              ) : null}
+            </View>
+          </Card>
 
           <SectionTitle title="When" />
           <Segmented
@@ -291,22 +285,31 @@ export function SetupScreen() {
                 <View style={styles.flex}><TimeField label="Opens at" value={draft.start} onChange={(start) => update({ start })} /></View>
                 <View style={styles.flex}><TimeField label="Closes at" value={timeOf(closes)} onChange={(end) => update({ end })} /></View>
               </View>
-              {scheduleError ? <Notice tone="danger" text={scheduleError} live /> : null}
+              {scheduleError ? (
+                <Notice tone="danger" text={scheduleError} live />
+              ) : windowMinutes > 0 ? (
+                <Muted>
+                  Open for {minutesLabel(windowMinutes)}. Students can take it between these times, and every attempt ends at the closing time
+                  {windowMinutes > MAX_TIME_LIMIT ? ` (or after ${minutesLabel(MAX_TIME_LIMIT)}, the longest one attempt can run)` : ''}.
+                </Muted>
+              ) : null}
             </>
           ) : (
-            <Muted>Opens as soon as you publish it. It closes after the time limit plus an hour.</Muted>
+            <>
+              <Muted>Opens as soon as you publish it. It closes after the time limit plus an hour.</Muted>
+              <Field
+                label="Time limit (minutes)"
+                value={draft.minutes}
+                onChangeText={(v) => update({ minutes: v.replace(/\D/g, '') })}
+                keyboardType="number-pad"
+                maxLength={3}
+                hint="Starts when a student opens the test."
+                error={durationError}
+              />
+            </>
           )}
 
-          <SectionTitle title="Time and marks" />
-          <Field
-            label="Time limit (minutes)"
-            value={draft.minutes}
-            onChangeText={(v) => update({ minutes: v.replace(/\D/g, '') })}
-            keyboardType="number-pad"
-            maxLength={3}
-            hint="Starts when a student opens the test."
-            error={durationError}
-          />
+          <SectionTitle title="Marks" />
           <View style={styles.row}>
             <View style={styles.flex}>
               <Field label="Right answer (+)" value={draft.correct} onChangeText={(v) => update({ correct: v.replace(/[^0-9.]/g, '') })} keyboardType="decimal-pad" maxLength={5} error={marksError} />
@@ -409,6 +412,12 @@ const styles = StyleSheet.create({
   doneIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   doneTitle: { fontSize: 20, fontWeight: '700', textAlign: 'center' },
   doneText: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
+
+  // Who can take it
+  audienceCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  audienceIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  audienceTitle: { fontSize: 15, fontWeight: '700' },
+  audienceText: { fontSize: 13, lineHeight: 19, marginTop: 2 },
 
   // PDF making spinner
   pdfMakingCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },

@@ -9,6 +9,8 @@ import { useTabDataVersion } from '@/context/data-version';
 import { dayLabel } from '@/services/school-api';
 import { LEVEL_LABEL, LEVEL_TONE, studentApi, type RoadmapChapter, type StudentOverview } from '@/services/student-api';
 import { face } from '@/design/type';
+import { owlTips } from '@/design/owl-tips';
+import { OwlMood } from '@/design/owl-tokens';
 import { Neo } from '@/design/tokens';
 
 const RECENT_SHOWN = 3;
@@ -33,11 +35,23 @@ export function StudentRoadmapScreen() {
   const [showRecent, setShowRecent] = useState(false);
   const batch = overview.data?.batch ?? null;
   const recent = overview.data?.recent ?? [];
+  // The owl's tips: from this subject's roadmap, as the server sent it.
+  const chapters = data?.chapters ?? [];
+  const coveredChapters = chapters.filter((c) => c.topics.length > 0 && c.coveredTopics >= c.topics.length).length;
+  const nextChapter = chapters.find((c) => c.topics.length > 0 && c.coveredTopics < c.topics.length);
+  const weakTopic = chapters.find((c) => c.weak.length)?.weak[0];
 
   return (
     <Screen
       title="Syllabus"
       subtitle="What's covered, chapter by chapter"
+      owl={OwlMood.syllabus}
+      owlWidth={108}
+      owlTips={owlTips('syllabus', [
+        coveredChapters ? `${coveredChapters} ${subject} chapter${coveredChapters === 1 ? '' : 's'} covered!` : null,
+        nextChapter ? `Next: ${nextChapter.chapter}.` : null,
+        weakTopic ? `Worth a look: ${weakTopic}.` : null,
+      ])}
       onRefresh={() => {
         refresh();
         overview.refresh();

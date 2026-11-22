@@ -10,10 +10,16 @@ export const TAB_BAR_HEIGHT = 56;
  */
 export function useTabBarHeight() {
   const insets = useSafeAreaInsets();
-  const neo = useDesign() === 'neo';
-  // Student look: the floating ink pill (48 + 2×8 padding) sits 8 above the inset.
-  return neo ? NEO_TAB_BAR_HEIGHT + 8 + Math.max(insets.bottom, 8) : TAB_BAR_HEIGHT + 5 + Math.max(insets.bottom, 8);
+  const design = useDesign();
+  // Neo: the floating ink pill (48 + 2×8 padding) sits 8 above the inset.
+  if (design === 'neo') return NEO_TAB_BAR_HEIGHT + 8 + Math.max(insets.bottom, 8);
+  // Owl: the bar sits on the bottom edge; its bottom padding is the inset (at least 12).
+  if (design === 'owl') return OWL_TAB_BAR_HEIGHT + Math.max(insets.bottom, 12);
+  return TAB_BAR_HEIGHT + 5 + Math.max(insets.bottom, 8);
 }
 
 /** The student look's floating tab bar, without its bottom gap. */
 export const NEO_TAB_BAR_HEIGHT = 64;
+
+/** The owl tab bar without its bottom padding (1.5 border + 10 + 34 pill + 4 + 14 label). Same as owl-kit OWL_TAB_BAR_HEIGHT. */
+export const OWL_TAB_BAR_HEIGHT = 64;

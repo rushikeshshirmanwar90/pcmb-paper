@@ -30,6 +30,8 @@ export interface TestDraft {
   minutes: string;
   correct: string;
   wrong: string;
+  /** The test this draft retakes, once its questions and batches have been filled in. */
+  retakeOf?: string;
 }
 
 /** A fresh draft; `batchIds` pre-picks batches (e.g. Set a test from a batch's page). */

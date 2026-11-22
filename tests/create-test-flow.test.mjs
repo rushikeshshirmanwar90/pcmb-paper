@@ -31,9 +31,11 @@ describe('batches decide the test scope', () => {
     assert.deepEqual(d.subjects, ['Physics']);
   });
 
-  test('different exams or classes are rejected clearly', () => {
+  test('different exams are rejected clearly; 11th and 12th batches together take both classes', () => {
     assert.match(deriveScope([batch('a'), batch('n', { questionBank: 'NEET', program: 'NEET' })]).error, /can't share one test/);
-    assert.match(deriveScope([batch('a'), batch('b', { standard: '11th' })]).error, /can't share one test/);
+    const mixed = deriveScope([batch('a'), batch('b', { standard: '11th' })]);
+    assert.ok(isDerived(mixed));
+    assert.equal(mixed.standard, 'both');
   });
 
   test('a program with no question bank never borrows JEE/NEET questions', () => {
@@ -95,10 +97,18 @@ describe('two full-screen routes share one draft', () => {
 
   test('multi-selects apply on Done and show a count', () => {
     // The questions are picked with the shared subject selector (the old inline picker is gone).
-    for (const file of ['create-test/details-screen.tsx', 'create-test/setup-screen.tsx', 'question-selection/subject-selector.tsx']) {
+    for (const file of ['create-test/details-screen.tsx', 'question-selection/subject-selector.tsx']) {
       const source = read(`src/screens/teacher/${file}`);
       assert.equal((source.match(/<MultiSelectDropdown/g) ?? []).length, (source.match(/applyOnDone/g) ?? []).length, file);
       assert.match(source, /selectedLabel/);
     }
+  });
+
+  test('a new test is open to every student of the selected batches', () => {
+    const setup = read('src/screens/teacher/create-test/setup-screen.tsx');
+    // No student picker on page 2, and the test is saved for all students with nobody left out.
+    assert.doesNotMatch(setup, /<MultiSelectDropdown/);
+    assert.match(setup, /audienceMode: 'all'/);
+    assert.match(setup, /excludedStudentIds: \[\]/);
   });
 });

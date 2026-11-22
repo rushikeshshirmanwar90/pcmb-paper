@@ -25,6 +25,20 @@ export interface MeSnapshot {
 /** The `engagement` field of a learning response (null when gamification failed on the server). */
 export type EngagementField = { enabled: true; xpAwarded: number; duplicate: boolean; me: MeSnapshot } | { enabled: false };
 
+/**
+ * The last award a learning response reported, so a result screen can show
+ * what it was worth (the XP card). `source` says which request it came from
+ * (e.g. "test:<id>"); `before` is the snapshot the store held just before it
+ * (null when none had loaded). Display only: the numbers are the server's.
+ */
+export interface LastAward {
+  source: string | null;
+  xpAwarded: number;
+  duplicate: boolean;
+  before: MeSnapshot | null;
+  after: MeSnapshot;
+}
+
 /** GET /api/engagement/me */
 export type MeResponse = MeSnapshot | { enabled: false };
 
@@ -38,6 +52,8 @@ export interface EngagementState {
   error: string | null;
   /** The last load failed for lack of a connection (numbers shown are the last known). */
   offline: boolean;
+  /** The latest award from a learning response (null until one arrives, and after a sign-out). */
+  lastAward: LastAward | null;
 }
 
 export interface LoadToken {
@@ -45,7 +61,7 @@ export interface LoadToken {
   seq: number;
 }
 
-const initial = (owner: string | null): EngagementState => ({ owner, enabled: null, me: null, status: 'idle', error: null, offline: false });
+const initial = (owner: string | null): EngagementState => ({ owner, enabled: null, me: null, status: 'idle', error: null, offline: false, lastAward: null });
 
 export function createEngagementStore() {
   let state = initial(null);
@@ -91,12 +107,17 @@ export function createEngagementStore() {
     },
     /**
      * The `engagement` field of a response. `owner` is who was signed in when the
-     * request was sent; a reply that lands after a sign-out is ignored.
+     * request was sent; a reply that lands after a sign-out is ignored. `source`
+     * names the request (e.g. "test:<id>") so its result screen can find the award.
      */
-    publish(field: EngagementField | null | undefined, owner: string | null) {
+    publish(field: EngagementField | null | undefined, owner: string | null, source: string | null = null) {
       if (!field || owner !== state.owner) return;
       seq++;
-      set(field.enabled ? { ...state, enabled: true, me: field.me, status: 'ready', error: null, offline: false } : { ...state, enabled: false, me: null, status: 'ready', error: null, offline: false });
+      set(
+        field.enabled
+          ? { ...state, enabled: true, me: field.me, status: 'ready', error: null, offline: false, lastAward: { source, xpAwarded: field.xpAwarded, duplicate: field.duplicate, before: state.me, after: field.me } }
+          : { ...state, enabled: false, me: null, status: 'ready', error: null, offline: false, lastAward: null }
+      );
     },
   };
 }

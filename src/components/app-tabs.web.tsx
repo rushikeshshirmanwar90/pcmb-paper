@@ -17,6 +17,7 @@ import { useTabNavigation } from '@/context/tab-context';
 import { TAB_BAR_HEIGHT } from '@/hooks/use-tab-bar-height';
 import { useDesign } from '@/design/scope';
 import { NeoTabBar, useNeoPalette } from '@/design/neo-kit';
+import { OwlTabBar, useOwl } from '@/design/owl-kit';
 
 import type { AppTab } from '@/navigation/tabs';
 
@@ -30,7 +31,9 @@ export default function AppTabs({ tabs }: { tabs: AppTab[] }) {
   const palette = getPalette(scheme === 'dark');
   const insets = useSafeAreaInsets();
   const { activeTab, setActiveTab, pagerRef } = useTabNavigation();
-  const neo = useDesign() === 'neo';
+  const design = useDesign();
+  const neo = design === 'neo';
+  const owl = design === 'owl';
 
   const [translateX] = useState(() => new Animated.Value(0));
   const [containerWidth, setContainerWidth] = useState(0);
@@ -147,7 +150,9 @@ export default function AppTabs({ tabs }: { tabs: AppTab[] }) {
       </View>
 
       {/* ── Bottom Navigation Bar ── */}
-      {neo ? (
+      {owl ? (
+        <OwlWebTabs tabs={tabs} active={activeTab} onPress={(i) => scrollToTab(i, false)} bottomInset={insets.bottom} />
+      ) : neo ? (
         <NeoWebTabs tabs={tabs} active={activeTab} onPress={(i) => scrollToTab(i, false)} bottom={Math.max(insets.bottom, 8) + 8} />
       ) : (
       <View
@@ -244,7 +249,22 @@ function NeoWebTabs({ tabs, active, onPress, bottom }: { tabs: AppTab[]; active:
   );
 }
 
+/** Owl look on the web: the same bottom bar as on phones. */
+function OwlWebTabs({ tabs, active, onPress, bottomInset }: { tabs: AppTab[]; active: number; onPress: (index: number) => void; bottomInset: number }) {
+  const o = useOwl();
+  const items = tabs.map((t, i) => ({ key: String(i), label: t.label, icon: { ios: i === active ? t.icon.sf.selected : t.icon.sf.default, android: t.icon.md } }));
+  return (
+    <View style={[styles.owlBarWrap, { backgroundColor: o.bg }]}>
+      <View style={styles.owlBar}>
+        <OwlTabBar tabs={items} value={String(active)} onChange={(k) => onPress(Number(k))} bottomInset={bottomInset} />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  owlBarWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  owlBar: { width: '100%', maxWidth: 720 },
   neoBarWrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
   neoBar: { width: '100%', maxWidth: 520 },
   neoBand: { position: 'absolute', left: 0, right: 0, bottom: 0 },

@@ -45,7 +45,24 @@ import type { TestAccess, TestSummary } from '@/services/school-api';
 import { clearDraft, loadDraft, saveDraft, saveDraftImmediate, loadVisibility, saveVisibility } from '@/services/attempt-store';
 import { studentApi, type Attempt, type TestAnalytics, type TestQuestion } from '@/services/student-api';
 import { face } from '@/design/type';
-import { Neo } from '@/design/tokens';
+import { shape } from '@/design/student-shape';
+import { useLook } from '@/design/look';
+import { OwlMascot, StillOwls } from '@/design/owl-motion';
+import { OwlChip, OwlScreenHeader } from '@/design/owl-kit';
+import {
+  FinishDialog,
+  QuestionBottomBar,
+  QuestionChips,
+  QuestionPage,
+  QuestionPageTurn,
+  QuestionPaletteSheet,
+  QuestionTools,
+  QuestionTopBar,
+  useQuestionTurn,
+} from '@/design/owl-exam';
+import { owlTips } from '@/design/owl-tips';
+import { OwlMood } from '@/design/owl-tokens';
+import { ResultOwl, TestXpCard } from '@/screens/student/xp-card';
 
 type Phase =
   | { kind: 'loading' }
@@ -171,6 +188,8 @@ export function TestRunner({ testId, onClose }: { testId: string; onClose: () =>
       {/* A Modal is its own native window, where SafeAreaView reads no insets. It covers the whole
           screen, so the app's own insets are the right ones. */}
       <View style={[styles.root, { backgroundColor: palette.background, paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
+        {/* The test module (opening, instructions, the exam, paused): still owls, no pop-in (HANDOFF §1). The results are outside it. */}
+        <TestModuleOwls still={phase.kind !== 'review'}>
         {phase.kind === 'loading' ? (
           <LoadingView label="Opening the test…" />
         ) : phase.kind === 'error' ? (
@@ -196,12 +215,17 @@ export function TestRunner({ testId, onClose }: { testId: string; onClose: () =>
         ) : (
           <Review test={phase.test} attempt={phase.attempt} questions={phase.questions} analytics={phase.analytics ?? null} justSubmitted={phase.justSubmitted} onClose={close} />
         )}
+        </TestModuleOwls>
       </View>
     </Modal>
   );
 }
 
 // ─── Shared pieces ─────────────────────────────────────────────────────────
+
+function TestModuleOwls({ still, children }: { still: boolean; children: React.ReactNode }) {
+  return still ? <StillOwls>{children}</StillOwls> : <>{children}</>;
+}
 
 function Header({ title, leading, trailing, onClose }: { title: string; leading?: React.ReactNode; trailing?: React.ReactNode; onClose?: () => void }) {
   const palette = usePalette();
@@ -222,7 +246,7 @@ function Header({ title, leading, trailing, onClose }: { title: string; leading?
 function IconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const palette = usePalette();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => [styles.iconButton, { borderColor: palette.ink, backgroundColor: palette.card }, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => [styles.iconButton, { borderColor: palette.border, backgroundColor: palette.card }, pressed && styles.pressed]}>
       <Icon name={icon} color={palette.foreground} size={18} />
     </Pressable>
   );
@@ -257,14 +281,30 @@ function Intro({ test, busy, splitScreen, onStart, onClose }: { test: TestSummar
   const minutesUntilClose = test.closesAt ? Math.floor((new Date(test.closesAt).getTime() - now) / 60_000) : null;
   // The time limit is cut short when the test closes first.
   const shortened = minutesUntilClose !== null && minutesUntilClose < test.durationMinutes;
+  const owlLook = useLook().owl;
 
   return (
     <View style={styles.flex}>
-      <Header title="Secure examination" onClose={onClose} />
+      {owlLook ? (
+        <OwlScreenHeader
+          topInset={0}
+          leading={<OwlChip label="Secure examination" tone="gold" icon={{ ios: 'lock', android: 'lock' }} />}
+          overline={`${test.subject || 'Mixed subjects'} · Set by ${test.teacher.name}`}
+          title={test.title}
+          owl={OwlMood.testInstructions}
+          owlWidth={100}
+          still
+          tips={owlTips('testInstructions')}
+          right={<IconButton icon={{ ios: 'xmark', android: 'close' }} label="Close" onPress={onClose} />}
+        />
+      ) : (
+        <Header title="Secure examination" onClose={onClose} />
+      )}
       <ScrollView contentContainerStyle={[styles.body, column]}>
-        <Text style={[styles.eyebrow, { color: palette.foreground }]}>SECURE EXAMINATION</Text>
+        {owlLook ? null : <Text style={[styles.eyebrow, { color: palette.foreground }]}>SECURE EXAMINATION</Text>}
+        {owlLook ? null : (
         <View style={styles.hero}>
-          <View style={[styles.heroTile, { backgroundColor: palette.primary, borderColor: palette.ink }]}>
+          <View style={[styles.heroTile, { backgroundColor: palette.primary, borderColor: palette.border }]}>
             <Icon name={subjectIcon(test.subject)} color={palette.primary} size={24} />
           </View>
           <View style={styles.flex}>
@@ -276,6 +316,7 @@ function Intro({ test, busy, splitScreen, onStart, onClose }: { test: TestSummar
             </Text>
           </View>
         </View>
+        )}
 
         <View style={styles.facts}>
           <Fact label="Questions" value={String(test.questionCount)} />
@@ -426,6 +467,17 @@ function Runner({
   const order = useMemo(() => walkOrder(sections), [sections]);
   const lastInSection = useRef(new Map<string, number>());
 
+  // Owl look: the exam's question screen from owl-exam.tsx (shared with practice).
+  // Moving between questions turns the page (HANDOFF §5); taps are ignored while
+  // it turns, and a 1.3 s timer always ends it. Reduce Motion: no turn.
+  const owlLook = useLook().owl;
+  const qt = useQuestionTurn();
+  // Owl look: the submit question is an in-app dialog (with the confused owl) instead of the system alert.
+  const [asking, setAsking] = useState(false);
+  const askingRef = useRef(false);
+  useEffect(() => {
+    askingRef.current = asking;
+  }, [asking]);
   // Autosave: changed answers go a moment after the last change; a failed
   // save is kept and tried again, and the status always says which it is.
   const saverRef = useRef<AnswerSaver | null>(null);
@@ -559,7 +611,10 @@ function Runner({
 
   /** Opens a question (by its place in the test) and counts it as visited. */
   const goTo = (position: number) => {
+    if (qt.turning.current) return;
     const target = Math.min(questions.length - 1, Math.max(0, position));
+    const from = positionRef.current;
+    if (target !== from && qt.animates) qt.begin(order.indexOf(target) >= order.indexOf(from) ? 1 : -1, pageCopy(from), pageCopy(target));
     positionRef.current = target;
     setCurrent(target);
     const owner = sectionOf(sections, target);
@@ -651,7 +706,8 @@ function Runner({
 
   // Android's back button and back gestures can't leave the exam; they say so.
   useEffect(() => {
-    blockedBackRef.current = () => setHint('Navigation is disabled during the exam. Submit the test to finish.');
+    // Back closes the submit dialog when it's open; otherwise it can't leave the exam, and says so.
+    blockedBackRef.current = () => (askingRef.current ? setAsking(false) : setHint('Navigation is disabled during the exam. Submit the test to finish.'));
     return () => {
       blockedBackRef.current = null;
     };
@@ -664,7 +720,7 @@ function Runner({
   }, [hint]);
 
   const select = (value: string | null) => {
-    if (!restored || liveAttempt.current.state !== 'in-progress' || frozen || !canAnswerExam() || remaining === 0 || submitting || splitBlocked) return;
+    if (!restored || liveAttempt.current.state !== 'in-progress' || frozen || !canAnswerExam() || remaining === 0 || submitting || splitBlocked || qt.turning.current) return;
     const index = questions[current].index;
     answersRef.current = new Map(answersRef.current).set(index, value);
     setAnswers(answersRef.current);
@@ -683,6 +739,33 @@ function Runner({
     persistDraftNow();
   };
 
+  /** The line above a question (neo look): "Q7 · Laws of Motion" and its marks. */
+  const questionMeta = (position: number) => (
+    <View style={styles.qMeta}>
+      <Text style={[styles.qMetaText, { color: palette.foreground }]} numberOfLines={1}>
+        Q{numberAt(position)} · {questions[position].chapter || questions[position].subject}
+      </Text>
+      <Text style={[styles.qMarks, { color: palette.mutedForeground }]}>
+        +{test.marksPerQuestion}
+        {test.negativeMarks ? ` / −${test.negativeMarks}` : ''}
+      </Text>
+    </View>
+  );
+
+  /** Owl look: the question card's chips ("Question 7 of 30", the marks, Marked). */
+  const marksLabel = `+${test.marksPerQuestion}${test.negativeMarks ? ` / −${test.negativeMarks}` : ''}`;
+  const chipsAt = (position: number) => <QuestionChips number={numberAt(position)} total={questions.length} marks={marksLabel} marked={marked.has(questions[position].index)} />;
+
+  /** Owl look: a still, read-only copy of a question's page, for the page turn. */
+  const pageCopy = (position: number) => {
+    const question = questions[position];
+    return (
+      <QuestionPage owl="slot">
+        <QuestionView question={question} selected={answersRef.current.get(question.index) ?? null} cardTop={chipsAt(position)} />
+      </QuestionPage>
+    );
+  };
+
   const isAnswered = (index: number) => (answers.get(index) ?? null) !== null;
   const statusOf = (index: number): CellStatus => cellStatus(isAnswered(index), marked.has(index), visited.has(index));
   const answeredAt = (position: number) => isAnswered(questions[position].index);
@@ -692,6 +775,10 @@ function Runner({
 
   const askSubmit = () => {
     if (suspended || frozen || visibilityBlocked || remaining === 0) return;
+    if (owlLook) {
+      setAsking(true);
+      return;
+    }
     const bySubject = sections.length > 1 ? `${sections.map((s) => `${s.label}: ${answeredIn(s, answeredAt)}/${s.positions.length}`).join('\n')}\n\n` : '';
     const message = `${bySubject}Answered: ${counts.answered}
 Unanswered: ${counts.unanswered}
@@ -719,6 +806,165 @@ ${message}`)) void submit();
   const answeredNow = isAnswered(q.index);
   const markedNow = marked.has(q.index);
   const timeUp = remaining === 0;
+
+  // Notices under the top bar and the screens over everything: the same in both looks.
+  const notices = (
+    <>
+      {split.inMultiWindow && !split.authoritative ? (
+        <View style={[styles.warning, column]}>
+          <Notice tone="warning" icon={{ ios: 'rectangle.split.2x1', android: 'splitscreen' }} title="Use full screen" text="The app looks like it is in a small window. Please use the whole screen for the exam." live />
+        </View>
+      ) : null}
+
+      {hint ? (
+        <View style={[styles.warning, column]}>
+          <Notice tone="warning" icon={{ ios: 'lock', android: 'lock' }} title="Exam in progress" text={hint} live />
+        </View>
+      ) : null}
+
+      {timeUp && !suspended ? <Notice title="Checking examination status" text="Waiting for the server to confirm your deadline. Your local progress is preserved." /> : null}
+      {warning ? (
+        <View style={[styles.warning, column]}>
+          <Notice
+            tone={warning.minutes <= 1 ? 'danger' : 'warning'}
+            icon={{ ios: 'timer', android: 'timer' }}
+            title={`${warning.minutes} minute${warning.minutes === 1 ? '' : 's'} left`}
+            text="Your answers save as you go. The test submits itself when time runs out."
+            onDismiss={() => setWarning(null)}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+  const overlays = (
+    <>
+      {asking ? (
+        <FinishDialog
+          title="Ready to submit?"
+          text={`You can't change answers after this. Unanswered questions score 0.${sections.length > 1 ? ` ${sections.map((s) => `${s.label}: ${answeredIn(s, answeredAt)}/${s.positions.length}`).join(' · ')}` : ''}`}
+          counts={[
+            { label: 'Answered', value: counts.answered, tone: 'green' },
+            { label: 'Unanswered', value: counts.unanswered, tone: 'slate' },
+            { label: 'Marked', value: counts.marked, tone: 'orange' },
+          ]}
+          confirm={{
+            label: 'Submit test',
+            icon: { ios: 'paperplane.fill', android: 'send' },
+            onPress: () => {
+              setAsking(false);
+              void submit();
+            },
+          }}
+          cancelLabel="Continue exam"
+          onCancel={() => setAsking(false)}
+        />
+      ) : null}
+      {splitBlocked && !frozen ? (
+        <View style={[styles.frozen, { backgroundColor: palette.background }]} accessibilityViewIsModal>
+          <Icon name={{ ios: 'rectangle.split.2x1', android: 'splitscreen' }} color={palette.primary} size={32} />
+          <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.frozenTitle, { color: palette.foreground }]}>
+            Return to full screen
+          </Text>
+          <Text style={[styles.frozenText, { color: palette.mutedForeground }]}>
+            The exam cannot be taken in split-screen. Close the other window to continue. Split-screen alone does not count as leaving the app. The timer keeps running.
+          </Text>
+        </View>
+      ) : null}
+      {frozen || visibilityBlocked ? (
+        <View style={[styles.frozen, { backgroundColor: palette.background }]} accessibilityViewIsModal>
+          {owlLook && suspended ? (
+            // Paused: the sad owl, still, centred (it waits with the student).
+            <OwlMascot name={OwlMood.testPaused} width={150} tips={owlTips('paused')} bubbleSide="right" />
+          ) : (
+            <Icon name={{ ios: 'lock.shield', android: 'gpp_maybe' }} color={palette.primary} size={32} />
+          )}
+          <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.frozenTitle, { color: palette.foreground }]}>
+            {suspended ? 'Test paused due to violations' : 'Checking examination status'}
+          </Text>
+          <Text style={[styles.frozenText, { color: palette.mutedForeground }]}>
+            {suspended ? 'Waiting for teacher decision. Your answers and remaining time are preserved.' : 'Waiting for the server. Your local progress is preserved while the connection recovers.'}
+          </Text>
+        </View>
+      ) : null}
+    </>
+  );
+
+  if (owlLook) {
+    // The question view of Exam.dc.html: top bar, the question page (turning between questions), the bottom bar.
+    return (
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+        <QuestionTopBar
+          paddingTop={10}
+          overline={sections.length > 1 ? section.label : test.subject || 'Test'}
+          title={test.title}
+          timer={{ text: clock(remaining), label: `Time left, ${spokenDuration(remaining)}`, urgent: remaining <= 60 }}
+          saved={saveState === 'error' ? 'error' : saveState === 'saved' ? 'saved' : 'saving'}
+          onRetrySave={() => saverRef.current?.retryNow()}
+          answered={{ count: answeredCount, total: questions.length }}
+          onOpenPalette={() => setShowPalette(true)}
+          sections={sections.map((s) => ({
+            key: s.key,
+            label: s.label,
+            done: answeredIn(s, answeredAt),
+            total: s.positions.length,
+            active: s.key === section.key,
+            onPress: () => {
+              lastInSection.current.set(section.key, current);
+              goTo(landingFor(s, lastInSection.current));
+            },
+          }))}
+          progress={answeredCount / questions.length}
+        />
+        {notices}
+        <ScrollView ref={scrollRef} contentContainerStyle={[styles.owlBody, column]} keyboardShouldPersistTaps="handled" onScroll={qt.onScroll} scrollEventThrottle={16}>
+          <QuestionPageTurn state={qt}>
+            <QuestionPage
+              owl={qt.turn ? 'hidden' : 'live'}
+              tools={<QuestionTools marked={markedNow} onToggleMark={toggleMark} onClear={answeredNow ? () => select(null) : null} />}
+            >
+              <QuestionView question={q} selected={answers.get(q.index) ?? null} onSelect={select} cardTop={chipsAt(current)} />
+            </QuestionPage>
+          </QuestionPageTurn>
+        </ScrollView>
+        <QuestionBottomBar
+          paddingBottom={12}
+          top={<ErrorText message={error} />}
+          prev={{ label: 'Previous', onPress: () => prevPosition !== null && goTo(prevPosition), disabled: prevPosition === null }}
+          next={last ? { label: 'Submit test', icon: { ios: 'paperplane.fill', android: 'send' }, onPress: askSubmit, loading: submitting } : { label: 'Next', onPress: () => nextPosition !== null && goTo(nextPosition) }}
+          quiet={[!last && { label: 'Submit test', onPress: askSubmit, disabled: submitting }, timeUp && !!error && { label: 'Time is up — exit (saved answers are submitted)', onPress: onExit }]}
+        />
+        {showPalette ? (
+          <QuestionPaletteSheet
+            onClose={() => setShowPalette(false)}
+            submit={{ label: 'Submit test', icon: { ios: 'paperplane.fill', android: 'send' }, disabled: submitting, onPress: () => { setShowPalette(false); askSubmit(); } }}
+            groups={sections.map((s) => ({
+              title: sections.length > 1 ? `${s.label} · ${answeredIn(s, answeredAt)}/${s.positions.length}` : undefined,
+              cells: s.positions.map((i) => {
+                const st = statusOf(questions[i].index);
+                const done = st === 'answered' || st === 'answered-marked';
+                const isMarked = st === 'marked' || st === 'answered-marked';
+                const unseen = st === 'not-visited';
+                const here = i === current;
+                return {
+                  key: questions[i].index,
+                  number: numberAt(i),
+                  state: done ? ('answered' as const) : unseen ? ('unvisited' as const) : ('unanswered' as const),
+                  marked: isMarked,
+                  current: here,
+                  accessibilityLabel: `${sections.length > 1 ? `${s.label} ` : ''}question ${numberAt(i)}, ${[done ? 'answered' : unseen ? 'not visited' : 'not answered', isMarked ? 'marked for review' : null, here ? 'current' : null].filter(Boolean).join(', ')}`,
+                  onPress: () => {
+                    goTo(i);
+                    setShowPalette(false);
+                  },
+                };
+              }),
+            }))}
+          />
+        ) : null}
+        {overlays}
+      </KeyboardAvoidingView>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -772,41 +1018,10 @@ ${message}`)) void submit();
         />
       ) : null}
 
-      {split.inMultiWindow && !split.authoritative ? (
-        <View style={[styles.warning, column]}>
-          <Notice tone="warning" icon={{ ios: 'rectangle.split.2x1', android: 'splitscreen' }} title="Use full screen" text="The app looks like it is in a small window. Please use the whole screen for the exam." live />
-        </View>
-      ) : null}
-
-      {hint ? (
-        <View style={[styles.warning, column]}>
-          <Notice tone="warning" icon={{ ios: 'lock', android: 'lock' }} title="Exam in progress" text={hint} live />
-        </View>
-      ) : null}
-
-      {timeUp && !suspended ? <Notice title="Checking examination status" text="Waiting for the server to confirm your deadline. Your local progress is preserved." /> : null}
-      {warning ? (
-        <View style={[styles.warning, column]}>
-          <Notice
-            tone={warning.minutes <= 1 ? 'danger' : 'warning'}
-            icon={{ ios: 'timer', android: 'timer' }}
-            title={`${warning.minutes} minute${warning.minutes === 1 ? '' : 's'} left`}
-            text="Your answers save as you go. The test submits itself when time runs out."
-            onDismiss={() => setWarning(null)}
-          />
-        </View>
-      ) : null}
+      {notices}
 
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, column]} keyboardShouldPersistTaps="handled">
-        <View style={styles.qMeta}>
-          <Text style={[styles.qMetaText, { color: palette.foreground }]} numberOfLines={1}>
-            Q{number} · {q.chapter || q.subject}
-          </Text>
-          <Text style={[styles.qMarks, { color: palette.mutedForeground }]}>
-            +{test.marksPerQuestion}
-            {test.negativeMarks ? ` / −${test.negativeMarks}` : ''}
-          </Text>
-        </View>
+        {questionMeta(current)}
         <QuestionView question={q} selected={answers.get(q.index) ?? null} onSelect={select} />
         <View style={styles.qTools}>
           <Pressable
@@ -847,28 +1062,7 @@ ${message}`)) void submit();
         {!last ? <QuietButton label="Submit test" onPress={askSubmit} disabled={submitting} /> : null}
         {timeUp && error ? <QuietButton label="Time is up — exit (saved answers are submitted)" tone="muted" onPress={onExit} /> : null}
       </Footer>
-      {splitBlocked && !frozen ? (
-        <View style={[styles.frozen, { backgroundColor: palette.background }]} accessibilityViewIsModal>
-          <Icon name={{ ios: 'rectangle.split.2x1', android: 'splitscreen' }} color={palette.primary} size={32} />
-          <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.frozenTitle, { color: palette.foreground }]}>
-            Return to full screen
-          </Text>
-          <Text style={[styles.frozenText, { color: palette.mutedForeground }]}>
-            The exam cannot be taken in split-screen. Close the other window to continue. Split-screen alone does not count as leaving the app. The timer keeps running.
-          </Text>
-        </View>
-      ) : null}
-      {frozen || visibilityBlocked ? (
-        <View style={[styles.frozen, { backgroundColor: palette.background }]} accessibilityViewIsModal>
-          <Icon name={{ ios: 'lock.shield', android: 'gpp_maybe' }} color={palette.primary} size={32} />
-          <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.frozenTitle, { color: palette.foreground }]}>
-            {suspended ? 'Test paused due to violations' : 'Checking examination status'}
-          </Text>
-          <Text style={[styles.frozenText, { color: palette.mutedForeground }]}>
-            {suspended ? 'Waiting for teacher decision. Your answers and remaining time are preserved.' : 'Waiting for the server. Your local progress is preserved while the connection recovers.'}
-          </Text>
-        </View>
-      ) : null}
+      {overlays}
     </KeyboardAvoidingView>
   );
 }
@@ -878,7 +1072,7 @@ function TimerPill({ seconds }: { seconds: number }) {
   const palette = usePalette();
   const [bg, fg] = seconds <= 60 ? [palette.dangerSoft, palette.dangerInk] : seconds <= 300 ? [palette.warningSoft, palette.warningInk] : [palette.secondary, palette.foreground];
   return (
-    <View accessible accessibilityRole="timer" accessibilityLabel={`Time left, ${spokenDuration(seconds)}`} style={[styles.timer, { backgroundColor: bg, borderColor: palette.ink }]}>
+    <View accessible accessibilityRole="timer" accessibilityLabel={`Time left, ${spokenDuration(seconds)}`} style={[styles.timer, { backgroundColor: bg, borderColor: palette.border }]}>
       <Icon name={{ ios: 'timer', android: 'timer' }} color={fg} size={15} />
       <Text style={[styles.timerText, { color: fg }]}>{clock(seconds)}</Text>
     </View>
@@ -1016,15 +1210,15 @@ function QuestionPalette({
                         {
                           // Where you are: yellow. Answered: soft yellow. Not seen yet: grey paper. Words say the same.
                           backgroundColor: here ? palette.primary : done ? palette.primarySoft : unseen ? palette.secondary : palette.card,
-                          borderColor: palette.ink,
-                          borderWidth: Neo.border.width,
+                          borderColor: palette.border,
+                          borderWidth: shape.border,
                         },
                         pressed && styles.pressed,
                       ]}
                     >
                       <Text style={[styles.cellText, { color: done ? palette.primaryInk : palette.foreground }]}>{numberAt(i)}</Text>
                       {isMarked ? (
-                        <View style={[styles.cellMark, { backgroundColor: palette.violet, borderColor: palette.ink }]}>
+                        <View style={[styles.cellMark, { backgroundColor: palette.violet, borderColor: palette.border }]}>
                           <Icon name={{ ios: 'bookmark.fill', android: 'bookmark' }} color={palette.ink} size={8} />
                         </View>
                       ) : null}
@@ -1044,7 +1238,7 @@ function LegendItem({ label, swatch }: { label: string; swatch: { backgroundColo
   const palette = usePalette();
   return (
     <View style={styles.legendItem}>
-      <View style={[styles.swatch, { borderWidth: Neo.border.width }, swatch]} />
+      <View style={[styles.swatch, { borderWidth: shape.border }, swatch]} />
       <Text style={[styles.legendText, { color: palette.mutedForeground }]}>{label}</Text>
     </View>
   );
@@ -1080,6 +1274,7 @@ function Review({
   onClose: () => void;
 }) {
   const palette = usePalette();
+  const owlLook = useLook().owl;
   const [filter, setFilter] = useState<Filter>('all');
   const [section, setSection] = useState<ResultSection>('overview');
   const result = attempt?.result;
@@ -1100,6 +1295,9 @@ function Review({
     <View style={styles.flex}>
       <Header title="Results" onClose={onClose} />
       <ScrollView contentContainerStyle={[styles.body, column]}>
+        {owlLook && attempt ? (
+          <ResultOwl testId={test.id} justSubmitted={justSubmitted} ended={attempt.endedReason === 'violation'} percent={result ? resultFigures(test, result, analytics).percentage : null} waiting={false} />
+        ) : null}
         {attempt?.endedReason === 'violation' ? (
           <Notice
             tone="danger"
@@ -1133,6 +1331,7 @@ function Review({
                   <StatTile label="Incorrect" value={result.wrong} icon={{ ios: 'xmark.circle', android: 'cancel' }} tone="danger" />
                   <StatTile label="Unanswered" value={analytics?.unanswered ?? result.skipped} icon={{ ios: 'minus.circle', android: 'remove_circle_outline' }} tone="neutral" />
                 </StatGrid>
+                {justSubmitted && owlLook ? <TestXpCard testId={test.id} testTitle={test.title} /> : null}
               </>
             ) : null}
           </>
@@ -1196,6 +1395,7 @@ function Review({
 /** A submitted attempt while the test is still open: that it is in, and nothing about marks, right answers or solutions. */
 function Submitted({ test, attempt, total, justSubmitted, onClose }: { test: TestSummary; attempt: Attempt; total: number; justSubmitted: boolean; onClose: () => void }) {
   const palette = usePalette();
+  const owlLook = useLook().owl;
   const [now] = useState(() => Date.now());
   const answered = attempt.answers.filter((a) => a.selected !== null).length;
   const submittedAt = attempt.result?.submittedAt;
@@ -1204,6 +1404,7 @@ function Submitted({ test, attempt, total, justSubmitted, onClose }: { test: Tes
     <View style={styles.flex}>
       <Header title="Test submitted" />
       <ScrollView contentContainerStyle={[styles.body, column]}>
+        {owlLook ? <ResultOwl testId={test.id} justSubmitted={justSubmitted} ended={violation} percent={null} waiting /> : null}
         {violation ? (
           <Notice
             tone="danger"
@@ -1222,6 +1423,7 @@ function Submitted({ test, attempt, total, justSubmitted, onClose }: { test: Tes
           <DetailRow label="Answered" value={`${answered} of ${total}`} />
           {submittedAt ? <DetailRow label="Submitted" value={whenLabel(submittedAt, now)} /> : null}
         </Card>
+        {justSubmitted && owlLook ? <TestXpCard testId={test.id} testTitle={test.title} /> : null}
         <Text style={[styles.meta, { color: palette.mutedForeground }]}>
           Your score, the right answers and the solutions become available after the test closes{test.closesAt ? ` (${whenLabel(test.closesAt, now)})` : ''}.
         </Text>
@@ -1252,7 +1454,7 @@ function ScoreCard({ test, result, analytics }: { test: TestSummary; result: Non
       <View
         accessible
         accessibilityLabel={`${result.correct} correct, ${result.wrong} incorrect, ${result.skipped} unanswered`}
-        style={[styles.outcomeBar, { backgroundColor: palette.secondary, borderColor: palette.ink }]}
+        style={[styles.outcomeBar, { backgroundColor: palette.secondary, borderColor: palette.border }]}
       >
         {result.correct ? <View style={{ flex: result.correct / total, backgroundColor: palette.success }} /> : null}
         {result.wrong ? <View style={{ flex: result.wrong / total, backgroundColor: palette.danger }} /> : null}
@@ -1282,15 +1484,16 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   pressed: { opacity: 0.7 },
 
-  header: { borderBottomWidth: Neo.border.width },
+  header: { borderBottomWidth: shape.divider },
   headerInner: { ...column, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, minHeight: 56 },
   headerTitle: { flex: 1, fontSize: 17, fontFamily: face.bold, paddingHorizontal: 8 },
-  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, borderWidth: Neo.border.width, marginRight: 4 },
+  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, borderWidth: shape.border, marginRight: 4 },
   quiet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, alignSelf: 'center' },
   quietText: { fontSize: 15, fontFamily: face.bold },
 
   body: { padding: 16, gap: 14, paddingBottom: 24 },
-  footer: { borderTopWidth: Neo.border.width },
+  owlBody: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 },
+  footer: { borderTopWidth: shape.divider },
   footerInner: { padding: 16, paddingBottom: 12, gap: 6 },
 
   eyebrow: { fontSize: 11, fontFamily: face.heavy, letterSpacing: 1.1 },
@@ -1298,54 +1501,64 @@ const styles = StyleSheet.create({
   frozenTitle: { fontSize: 20, fontFamily: face.heavy, textAlign: 'center' },
   frozenText: { fontSize: 14, lineHeight: 21, textAlign: 'center', maxWidth: 360 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  heroTile: { width: 52, height: 52, borderRadius: Neo.radius.md, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
+  heroTile: { width: 52, height: 52, borderRadius: shape.radius.md, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
   heroTitle: { fontSize: 22, lineHeight: 28, fontFamily: face.heavy },
   meta: { fontSize: 13, lineHeight: 19, marginTop: 2 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  fact: { flexGrow: 1, flexBasis: '45%', borderWidth: Neo.border.width, borderRadius: Neo.radius.md, paddingVertical: 12, paddingHorizontal: 14, gap: 2 },
+  fact: { flexGrow: 1, flexBasis: '45%', borderWidth: shape.border, borderRadius: shape.radius.md, paddingVertical: 12, paddingHorizontal: 14, gap: 2 },
   factLabel: { fontSize: 12, fontFamily: face.semibold },
   factValue: { fontSize: 20, fontFamily: face.heavy, fontVariant: ['tabular-nums'] },
   tip: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 2 },
   tipText: { flex: 1, fontSize: 14, lineHeight: 20 },
 
-  timer: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 36, borderRadius: Neo.radius.full, borderWidth: Neo.border.width, marginRight: 4 },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 36, borderRadius: shape.radius.full, borderWidth: shape.border, marginRight: 4 },
   timerText: { fontSize: 16, fontFamily: face.heavy, fontVariant: ['tabular-nums'] },
-  statusBar: { borderBottomWidth: Neo.border.width, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, gap: 8 },
+  statusBar: { borderBottomWidth: shape.divider, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, gap: 8 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   position: { fontSize: 15, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
   saveStatus: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2, alignSelf: 'flex-start' },
   saveText: { fontSize: 12, lineHeight: 16 },
-  paletteToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: Neo.radius.md, borderWidth: Neo.border.width },
+  paletteToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: shape.radius.md, borderWidth: shape.border },
   paletteToggleText: { fontSize: 14, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
   warning: { paddingHorizontal: 16, paddingTop: 10 },
 
-  palettePanel: { borderBottomWidth: Neo.border.width, paddingHorizontal: 16, paddingVertical: 12 },
+  palettePanel: { borderBottomWidth: shape.divider, paddingHorizontal: 16, paddingVertical: 12 },
   paletteInner: { gap: 10 },
   paletteSummary: { fontSize: 14, fontFamily: face.semibold },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendText: { fontSize: 12 },
-  swatch: { width: 14, height: 14, borderRadius: Neo.radius.xs, borderWidth: Neo.border.width },
+  swatch: { width: 14, height: 14, borderRadius: shape.radius.xs, borderWidth: shape.border },
   paletteScroll: { maxHeight: 260 },
   paletteContent: { gap: 10, paddingTop: 4 },
   paletteGroup: { gap: 6 },
   paletteSubject: { fontSize: 11, fontFamily: face.heavy, letterSpacing: 0.8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingRight: 4 },
   subjectRow: { flexDirection: 'row', gap: 8 },
-  subjectTab: { minHeight: 48, minWidth: 0, borderRadius: Neo.radius.md, borderWidth: Neo.border.width, paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  subjectTab: { minHeight: 48, minWidth: 0, borderRadius: shape.radius.md, borderWidth: shape.border, paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   subjectTabScroll: { minWidth: 112 },
   subjectName: { fontSize: 14, fontFamily: face.bold },
   subjectCount: { fontSize: 11, fontFamily: face.semibold, fontVariant: ['tabular-nums'] },
   subjectLine: { fontSize: 12, fontFamily: face.semibold },
-  cell: { width: 44, height: 44, borderRadius: Neo.radius.md, alignItems: 'center', justifyContent: 'center' },
+  cell: { width: 44, height: 44, borderRadius: shape.radius.md, alignItems: 'center', justifyContent: 'center' },
   cellText: { fontSize: 15, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
-  cellMark: { position: 'absolute', top: -4, right: -4, width: 16, height: 16, borderRadius: 8, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
+  cellMark: { position: 'absolute', top: -4, right: -4, width: 16, height: 16, borderRadius: 8, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
 
   qMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  // Owl look: meta text on the left (question, then marks), the reading owl on the right.
+  qMetaOwl: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  qMetaOwlText: { flex: 1, minWidth: 0, gap: 4, paddingTop: 6 },
+  hidden: { opacity: 0 },
+  dialogLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  dialogScrim: { ...StyleSheet.absoluteFill, opacity: 0.45 },
+  dialog: { width: '100%', maxWidth: 380, alignItems: 'center' },
+  dialogOwl: { marginBottom: -18, zIndex: 1 },
+  dialogCard: { width: '100%', gap: 12, paddingTop: 24 },
+  dialogRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   qMetaText: { flex: 1, fontSize: 13, fontFamily: face.heavy, letterSpacing: 0.3 },
   qMarks: { fontSize: 13, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
   qTools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 },
-  markButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: Neo.radius.full, borderWidth: Neo.border.width },
+  markButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: shape.radius.full, borderWidth: shape.border },
   markText: { fontSize: 14, fontFamily: face.bold },
 
   reviewTitle: { fontSize: 20, lineHeight: 26, fontFamily: face.heavy },
@@ -1354,8 +1567,8 @@ const styles = StyleSheet.create({
   scoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: -6 },
   scoreBig: { fontSize: 44, lineHeight: 52, fontFamily: face.heavy, fontVariant: ['tabular-nums'] },
   scoreOf: { fontSize: 20, fontFamily: face.semibold },
-  outcomeBar: { flexDirection: 'row', height: 14, borderRadius: Neo.radius.full, overflow: 'hidden', borderWidth: Neo.border.width },
-  divider: { height: Neo.border.width },
+  outcomeBar: { flexDirection: 'row', height: 14, borderRadius: shape.radius.full, overflow: 'hidden', borderWidth: shape.border },
+  divider: { height: shape.divider },
   answerCard: { gap: 12 },
   answerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });
