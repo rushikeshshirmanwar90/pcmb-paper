@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { router } from 'expo-router';
 import { Text } from '@/components/app-text';
 import { Badge, Card, Chips, DetailSheet, ErrorView, Icon, ListRow, Muted, ProgressBar, Screen, SectionTitle, StatGrid, StatTile, useLoad, usePalette } from '@/components/kit';
 import { SkeletonCard, StaleNotice } from '@/components/states';
 import { programOf, programSubjects, type SchoolSubject } from '@/constants/school';
 import { useSignedInUser } from '@/context/auth-context';
 import { useTabDataVersion } from '@/context/data-version';
+import { learnHref, roadmapNode, syllabusVersionOf } from '@/features/syllabus/learning-node';
 import { dayLabel } from '@/services/school-api';
 import { LEVEL_LABEL, LEVEL_TONE, studentApi, type RoadmapChapter, type StudentOverview } from '@/services/student-api';
 import { face } from '@/design/type';
@@ -25,6 +27,7 @@ export function StudentRoadmapScreen() {
   const user = useSignedInUser();
   const version = useTabDataVersion('syllabus');
   const subjects = programSubjects(programOf(user));
+  const syllabusVersion = syllabusVersionOf(user);
   const [subject, setSubject] = useState<SchoolSubject>(subjects[0]);
   const { data, error, loading, refreshing, refresh, reload } = useLoad(() => studentApi.roadmap(subject), [subject, version]);
   // The batch's coverage and recent topics; the roadmap below works without it.
@@ -71,7 +74,7 @@ export function StudentRoadmapScreen() {
           {data.chapters.length === 0 ? <Muted>No {subject} chapters in the question bank yet.</Muted> : null}
           {data.chapters.map((c) => {
             const key = `${c.standard}|${c.chapter}`;
-            return <ChapterCard key={key} chapter={c} open={open === key} onToggle={() => setOpen(open === key ? null : key)} mine={data.standard === c.standard} />;
+            return <ChapterCard key={key} chapter={c} open={open === key} onToggle={() => setOpen(open === key ? null : key)} mine={data.standard === c.standard} subject={subject} version={syllabusVersion} />;
           })}
         </>
       ) : null}
@@ -156,7 +159,7 @@ function CoverageCard({ batch, recent, onShowRecent }: { batch: NonNullable<Stud
   );
 }
 
-function ChapterCard({ chapter, open, onToggle, mine }: { chapter: RoadmapChapter; open: boolean; onToggle: () => void; mine: boolean }) {
+function ChapterCard({ chapter, open, onToggle, mine, subject, version }: { chapter: RoadmapChapter; open: boolean; onToggle: () => void; mine: boolean; subject: SchoolSubject; version: string }) {
   const palette = usePalette();
   const pct = chapter.topics.length ? (chapter.coveredTopics / chapter.topics.length) * 100 : 0;
   const whole = chapter.topics.length === 1 && chapter.topics[0].topic === '';
@@ -198,22 +201,43 @@ function ChapterCard({ chapter, open, onToggle, mine }: { chapter: RoadmapChapte
         ) : null}
       </Pressable>
       {open
-        ? chapter.topics.map((t) => (
-            <View key={t.topic || 'whole'} style={[styles.topic, { borderTopColor: palette.border }]}>
-              <Icon
-                name={t.coveredOn ? { ios: 'checkmark.circle.fill', android: 'check_circle' } : { ios: 'circle', android: 'radio_button_unchecked' }}
-                color={t.coveredOn ? palette.success : palette.mutedForeground}
-                size={18}
-              />
-              <View style={styles.flex}>
-                <Text style={[styles.topicName, { color: palette.foreground }]}>{t.topic || 'Whole chapter'}</Text>
-                <Text style={[styles.meta, { color: palette.mutedForeground }]}>
-                  {[t.coveredOn ? `Covered ${dayLabel(t.coveredOn)}` : 'Not covered yet', t.answered ? `${t.accuracy}% right in ${t.answered} answers` : null].filter(Boolean).join(' · ')}
-                </Text>
+        ? chapter.topics.map((t) => {
+            const name = t.topic || 'Whole chapter';
+            const meta = [t.coveredOn ? `Covered ${dayLabel(t.coveredOn)}` : 'Not covered yet', t.answered ? `${t.accuracy}% right in ${t.answered} answers` : null].filter(Boolean).join(' · ');
+            // Each topic (or the whole chapter, when it has none) opens its learning page by its stable ID.
+            const node = roadmapNode(version, subject, chapter, t.topic);
+            const row = (
+              <>
+                <Icon
+                  name={t.coveredOn ? { ios: 'checkmark.circle.fill', android: 'check_circle' } : { ios: 'circle', android: 'radio_button_unchecked' }}
+                  color={t.coveredOn ? palette.success : palette.mutedForeground}
+                  size={18}
+                />
+                <View style={styles.flex}>
+                  <Text style={[styles.topicName, { color: palette.foreground }]}>{name}</Text>
+                  <Text style={[styles.meta, { color: palette.mutedForeground }]}>{meta}</Text>
+                </View>
+                {t.level !== 'not-enough' ? <Badge label={LEVEL_LABEL[t.level]} tone={LEVEL_TONE[t.level]} /> : null}
+              </>
+            );
+            return node ? (
+              <Pressable
+                key={t.topic || 'whole'}
+                accessibilityRole="button"
+                accessibilityLabel={`${name}, ${meta}`}
+                accessibilityHint="Opens this topic's learning page"
+                onPress={() => router.push(learnHref(node))}
+                style={({ pressed }) => [styles.topic, styles.topicTap, { borderTopColor: palette.border }, pressed && styles.pressed]}
+              >
+                {row}
+                <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color={palette.mutedForeground} size={14} />
+              </Pressable>
+            ) : (
+              <View key={t.topic || 'whole'} style={[styles.topic, { borderTopColor: palette.border }]}>
+                {row}
               </View>
-              {t.level !== 'not-enough' ? <Badge label={LEVEL_LABEL[t.level]} tone={LEVEL_TONE[t.level]} /> : null}
-            </View>
-          ))
+            );
+          })
         : null}
     </Card>
   );
@@ -243,6 +267,7 @@ const styles = StyleSheet.create({
   line: { fontSize: 13, lineHeight: 19, fontFamily: face.medium, flex: 1, minWidth: 0, paddingTop: 3 },
   lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   topic: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 10, borderTopWidth: Neo.border.width },
+  topicTap: { minHeight: Neo.hit },
   topicName: { fontSize: 14, fontFamily: face.semibold },
   meta: { fontSize: 13, lineHeight: 18, marginTop: 1 },
 });

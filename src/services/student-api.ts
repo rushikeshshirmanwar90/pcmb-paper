@@ -112,6 +112,38 @@ export interface Roadmap {
   chapters: RoadmapChapter[];
 }
 
+/** One NCERT section a syllabus unit is linked to, with how sure the link is. */
+export interface SyllabusSection {
+  status: 'verified' | 'candidate' | 'ambiguous';
+  book: { codes: string[]; title: string; class: string; subject: string; part: number | null };
+  chapter: { number: number; name: string; code: string };
+  section: { number: string; name: string };
+  /** Pages of the chapter PDF; null when they couldn't be confirmed. */
+  pages: { start: number; end: number } | null;
+  /** Its stored text passes the checks explanations need. */
+  indexed: boolean;
+}
+export interface QuestionTally { total: number; byType: Record<string, number>; byDifficulty: Record<string, number> }
+export type SyllabusUnitIdentity = 'ok' | 'invalid' | 'unsupported-version' | 'unsupported-subtopic' | 'other-version' | 'other-subject' | 'out-of-syllabus';
+export type TextbookStatus = 'available' | 'partial' | 'not-indexed' | 'ambiguous' | 'unmapped' | 'not-imported';
+
+/** GET /student/syllabus-unit: a learning page's textbook links and question counts. */
+export interface SyllabusUnit {
+  identity: { status: SyllabusUnitIdentity };
+  textbook?: {
+    status: TextbookStatus;
+    mapping: { status: string; reason: string } | null;
+    chapters: { status: string; book: SyllabusSection['book']; chapter: SyllabusSection['chapter'] }[];
+    sections: SyllabusSection[];
+    /** AI Learning can ground an explanation in exactly one verified section. */
+    explainable: boolean;
+  };
+  questions?: {
+    status: 'available' | 'none' | 'no-bank' | 'ambiguous';
+    counts: { pyqs: QuestionTally; others: QuestionTally; all: QuestionTally } | null;
+  };
+}
+
 /** Counts for a chapter or topic in topic practice, from the student's saved answers. */
 export interface PracticeStats {
   questions: number;
@@ -373,6 +405,8 @@ const needsAssessments = <T,>(request: Promise<T>) =>
 export const studentApi = {
   overview: () => api<StudentOverview>('/student/overview'),
   roadmap: (subject: SchoolSubject) => api<Roadmap>(`/student/roadmap?subject=${enc(subject)}`),
+  /** A Syllabus learning page's NCERT links and question counts, by its node ID. */
+  syllabusUnit: (id: string) => api<SyllabusUnit>(`/student/syllabus-unit?id=${enc(id)}`),
 
   /** The batch's tests, upcoming (scheduled) ones included as summaries; they can't be opened until they open. */
   tests: () => api<{ tests: StudentTest[] }>('/tests?upcoming=1').then((r) => r.tests),

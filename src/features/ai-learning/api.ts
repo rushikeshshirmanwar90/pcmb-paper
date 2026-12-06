@@ -65,6 +65,9 @@ async function labCall<T>(path: string, { method = 'GET', body, signal, timeoutM
 }
 export const labGet = <T,>(path: string, signal: AbortSignal) => labCall<T>(path, { signal });
 export type ExplainMode = 'simpler' | 'example' | 'detailed';
-export type Explanation = { mode: ExplainMode; text: string; notice: string; generated: true; source: { standard: string; subject: string; chapter: string; chapterNumber: string; topic: string; topicNumber: string; subtopic?: string } };
+/** grounded: built on a confirmed textbook section (named by source); otherwise a general explanation. Older servers send neither flag nor a missing source. */
+export type Explanation = { mode: ExplainMode; text: string; notice: string; generated: true; grounded?: boolean; source?: { standard: string; subject: string; chapter: string; chapterNumber: string; topic: string; topicNumber: string; subtopic?: string } };
+// Longer than the server's own generation limit (5 minutes on a CPU-only model), so the
+// server, not the phone, decides when an explanation has failed.
 export const labExplain = (studentId: string, cell: string, mode: ExplainMode, signal?: AbortSignal) =>
-  labCall<Explanation>(`students/${studentId}/explain`, { method: 'POST', body: { cell, mode }, signal, timeoutMs: 150_000 });
+  labCall<Explanation>(`students/${studentId}/explain`, { method: 'POST', body: { cell, mode }, signal, timeoutMs: 330_000 });

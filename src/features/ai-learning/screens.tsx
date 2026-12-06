@@ -6,8 +6,9 @@ import { MathText } from '@/components/math-text';
 import { type SchoolSubject } from '@/constants/school';
 import { assessmentHref, practiceSessionHref, practiceSubjectHref } from '@/screens/student/practice/practice-links';
 import { SandboxPractice } from './sandbox-practice';
-import { labExplain, type ExplainMode, type Explanation, type Activity, type Companion, type Diagnostic, type Mistake, type Profile, type Student, type StudyArea, type StudyStep } from './api';
+import { type ExplainMode, type Activity, type Companion, type Diagnostic, type Mistake, type Profile, type Student, type StudyArea, type StudyStep } from './api';
 import { useCompanion, useLab, useResume, useStudent } from './state';
+import { useExplanation } from './use-explanation';
 import { resolveArea } from './navigation';
 import { Action, Copy, Empty, Failure, Label, Loading, Meter, openTopic, Page, QuickLink, StudyCard } from './ui';
 
@@ -57,10 +58,10 @@ export function HomeScreen() {
       <Copy title>Your progress</Copy><Copy>{p.trend}</Copy>
       {p.subjects.filter(s => s.strengths.length).slice(0, 2).map(s => <Copy key={s.subject}>Doing well in {s.subject}: {s.strengths.slice(0, 2).join(', ')}.</Copy>)}
       <Copy title>Quick actions</Copy>
-      <QuickLink label="Practice Questions" icon="edit_note" onPress={() => router.push('/ai-learning/practice')} />
-      <QuickLink label="Review Mistakes" icon="history" onPress={() => router.push('/ai-learning/mistakes')} />
-      <QuickLink label="My Progress" icon="trending_up" onPress={() => router.push('/ai-learning/history')} />
-      <QuickLink label="My Subjects" icon="menu_book" onPress={() => router.push('/ai-learning/profile')} />
+      <QuickLink label="Practice Questions" icon={{ ios: 'pencil', android: 'edit_note' }} onPress={() => router.push('/ai-learning/practice')} />
+      <QuickLink label="Review Mistakes" icon={{ ios: 'arrow.uturn.backward', android: 'history' }} onPress={() => router.push('/ai-learning/mistakes')} />
+      <QuickLink label="My Progress" icon={{ ios: 'chart.bar', android: 'trending_up' }} onPress={() => router.push('/ai-learning/history')} />
+      <QuickLink label="My Subjects" icon={{ ios: 'book', android: 'menu_book' }} onPress={() => router.push('/ai-learning/profile')} />
       <Resume p={p} />
     </>}
   </Page>;
@@ -175,13 +176,31 @@ export function AnalysisScreen() {
     <Copy title>Assessment history</Copy>{p.history.slice().reverse().map(h => <Card key={h.assessmentId}><Meter label={new Date(h.at).toLocaleDateString()} value={h.accuracy} /><Copy>{h.attempted} marked answers · {h.skipped} skipped</Copy></Card>)}
   </>}</Page>;
 }
+// Resolves a syllabus topic to the student's AI Learning area by exact
+// subject + class + chapter + topic. examVersion is implicit (the companion is
+// scoped to the student's one exam version, so a match can never cross exams);
+// subtopic is not a navigation parameter and learning areas are topic-level, so
+// the matched area's subtopic is unambiguous. The class is matched on its
+// numeric value because the roadmap reports "11th"/"12th" while a learning area
+// carries the class as "11"/"12" — both canonicalize to the same digits, so a
+// Class 11 roadmap topic cannot match a Class 12 area. Requires a single
+// unambiguous match — zero or multiple matches fail closed to the unavailable
+// state. No fuzzy search, first-match, synonym or parent-topic fallback.
+function matchSyllabusArea<T extends { subject: string; standard: string; chapter: string; topic: string }>(areas: T[], subject?: string, standard?: string, chapter?: string, topic?: string): T | undefined {
+  if (!subject || !standard || !chapter || !topic) return undefined;
+  const digits = (s: string) => String(s).replace(/[^0-9]/g, '');
+  const want = digits(standard);
+  const matches = areas.filter(a => a.subject === subject && a.chapter === chapter && a.topic === topic && digits(a.standard) === want);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export function TopicScreen() {
-  const { cell } = useLocalSearchParams<{ cell?: string }>();
+  const { cell, subject, standard, chapter, topic } = useLocalSearchParams<{ cell?: string; subject?: string; standard?: string; chapter?: string; topic?: string }>();
   const { data: p, error, retry } = useCompanion();
-  const area = resolveArea(p?.areas || [], cell);
+  const area = cell ? resolveArea(p?.areas || [], cell) : matchSyllabusArea(p?.areas || [], subject, standard, chapter, topic);
   const { remember } = useResume(p?.student);
   useEffect(() => { if (area) remember(area.key); }, [area, remember]);
-  return <Page key={cell || 'no-topic'} title="Your Learning Topic" retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : !area ? <><Empty message="This topic is not in the selected student's current plan." /><Action label="Open My Study Roadmap" onPress={() => router.replace('/ai-learning/recommendations')} /></> : <>
+  return <Page key={cell || `${subject}|${standard}|${chapter}|${topic}` || 'no-topic'} title="Your Learning Topic" retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : !area ? <><Empty message="This topic is not in the selected student's current plan." /><Action label="Open My Study Roadmap" onPress={() => router.replace('/ai-learning/recommendations')} /></> : <>
     <Label>{area.priority.toUpperCase()}</Label><Copy title>{area.title}</Copy><Copy muted>{area.subject} · {area.chapter} · {area.foundation ? 'Class 11 revision' : `Class ${area.standard} study profile`}</Copy>
     {area.topic !== area.title && <Copy muted>{area.topic}</Copy>}
     {area.understanding ? <Copy>Understanding: {area.understanding.name}. {area.understanding.hint}</Copy> : <Copy muted>More practice needed before we can describe your understanding level here.</Copy>}
@@ -239,32 +258,12 @@ function DemoPractice({ cell, onNavigate }: { cell: string; onNavigate: () => vo
 const EXPLAIN_MODES: { mode: ExplainMode; label: string }[] = [{ mode: 'simpler', label: 'Simpler' }, { mode: 'example', label: 'Example' }, { mode: 'detailed', label: 'More Detail' }];
 // On demand only: nothing is generated until the student asks, and it never changes their progress.
 function ExplainCard({ area }: { area: StudyArea }) {
-  const { studentId } = useStudent();
-  const [state, setState] = useState<{ cell: string; mode: ExplainMode; busy: boolean; result?: Explanation; error?: string } | null>(null);
-  const pending = useRef(false);
-  const cache = useRef(new Map<ExplainMode, Explanation>());
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
-  const ask = (mode: ExplainMode) => {
-    if (pending.current) return;
-    const saved = cache.current.get(mode);
-    if (saved) return setState({ cell: area.key, mode, busy: false, result: saved });
-    pending.current = true;
-    const request = new AbortController(); controller.current = request;
-    setState(previous => ({ cell: area.key, mode, busy: true, result: previous?.result }));
-    labExplain(studentId, area.key, mode, request.signal).then(result => {
-      if (request.signal.aborted) return;
-      cache.current.set(mode, result); setState({ cell: area.key, mode, busy: false, result });
-    }).catch((e: Error) => {
-      if (!request.signal.aborted) setState({ cell: area.key, mode, busy: false, error: e.message || 'Study help is not available right now. Use your class notes or ask your teacher.' });
-    }).finally(() => { pending.current = false; });
-  };
-  const current = state?.cell === area.key ? state : null;
+  const { state: current, ask } = useExplanation(area.key);
   return <Card><Copy title>Understand This Topic</Copy>
     <Copy>Ask for an explanation of {area.title}{area.understanding ? ` at your ${area.understanding.name} level` : ''}.</Copy>
     {!current ? <Action primary label="Explain This Topic" onPress={() => ask('simpler')} /> : EXPLAIN_MODES.map(m => <Action key={m.mode} label={m.label} disabled={current.busy} loading={current.busy && current.mode === m.mode} onPress={() => ask(m.mode)} />)}
-    {current?.busy && <Copy muted>Preparing your explanation. This can take up to two minutes. You can return to the topic while you wait.</Copy>}
+    {current?.busy && <Copy muted>Preparing your explanation. The first one can take a few minutes. You can return to the topic while you wait.</Copy>}
     {current?.error && <Copy>{current.error}</Copy>}
-    {current?.result && <><MathText text={current.result.text} /><Copy muted>{current.result.notice}</Copy><Copy muted>Source: Class {current.result.source.standard} · {current.result.source.subject} · {current.result.source.chapter} · {current.result.source.topicNumber} {current.result.source.topic}{current.result.source.subtopic ? ` · ${current.result.source.subtopic}` : ''}</Copy></>}
+    {current?.result && <><MathText text={current.result.text} /><Copy muted>{current.result.notice}</Copy>{current.result.source && <Copy muted>Source: Class {current.result.source.standard} · {current.result.source.subject} · {current.result.source.chapter} · {current.result.source.topicNumber} {current.result.source.topic}{current.result.source.subtopic ? ` · ${current.result.source.subtopic}` : ''}</Copy>}</>}
   </Card>;
 }
