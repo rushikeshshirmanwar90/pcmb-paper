@@ -1,7 +1,6 @@
 import React from 'react';
 import type { Role } from '@/constants/school';
 import type { AppTab } from '@/navigation/tabs';
-import { QuestionsScreen } from '@/app/questions';
 import { TuitionHomeScreen } from '@/screens/tuition/tuition-home';
 import { TuitionBatchesScreen } from '@/screens/tuition/tuition-batches';
 import { TuitionPeopleScreen } from '@/screens/tuition/tuition-people';
@@ -27,8 +26,8 @@ const PROFILE_TAB: Omit<AppTab, 'render'> = {
 const HOME_ICON: AppTab['icon'] = { sf: { default: 'house', selected: 'house.fill' }, md: 'home' };
 
 /**
- * Teacher login: their day, batches, the Test Room, and the question tools
- * (PDF papers, My PDFs, the question bank).
+ * Teacher login: their day, batches, the Test Room (now includes saved PDFs),
+ * and their profile.
  */
 const TEACHER_TABS: AppTab[] = [
   { key: 'home', label: 'Home', icon: HOME_ICON, render: () => <TeacherHomeScreen /> },
@@ -44,19 +43,13 @@ const TEACHER_TABS: AppTab[] = [
     icon: { sf: { default: 'list.clipboard', selected: 'list.clipboard.fill' }, md: 'assignment' },
     render: () => <TeacherTestsScreen />,
   },
-  {
-    // Key kept as 'questions' so links and notification taps keep working.
-    key: 'questions',
-    label: 'Papers',
-    icon: { sf: { default: 'doc.text', selected: 'doc.text.fill' }, md: 'description' },
-    render: () => <QuestionsScreen />,
-  },
   { ...PROFILE_TAB, render: () => <TeacherProfileScreen /> },
 ];
 
 /**
  * Tuition login: dashboard, batches, people (students and teachers, switched
- * at the top), the Test Room (create and manage every test), and the profile.
+ * at the top), the Test Room (create and manage every test, includes saved PDFs),
+ * and the profile.
  */
 const TUITION_TABS: AppTab[] = [
   { key: 'home', label: 'Home', icon: HOME_ICON, render: () => <TuitionHomeScreen /> },
@@ -76,7 +69,7 @@ const TUITION_TABS: AppTab[] = [
     key: 'tests',
     label: 'Tests',
     icon: { sf: { default: 'list.clipboard', selected: 'list.clipboard.fill' }, md: 'assignment' },
-    // The same Test Room as teachers: create tests, and each card's PDF, Smart PDF, result and retake options.
+    // The same Test Room as teachers: create tests, saved PDFs, and each card's PDF, Smart PDF, result and retake options.
     render: () => <TeacherTestsScreen />,
   },
   { ...PROFILE_TAB, render: () => <TuitionProfileScreen /> },

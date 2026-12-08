@@ -8,12 +8,14 @@
     "scheme": "pcmb",
     "userInterfaceStyle": "light",
     "ios": {
+      "bundleIdentifier": "com.codewithrushi.quest",
       "icon": {
         "light": "./assets/images/icon.png",
         "dark": "./assets/images/icon-dark.png"
       },
       "infoPlist": {
-        "CADisableMinimumFrameDurationOnPhone": true
+        "CADisableMinimumFrameDurationOnPhone": true,
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {

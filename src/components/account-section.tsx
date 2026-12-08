@@ -85,6 +85,7 @@ export function AccountSettings() {
   const { signOut } = useAuth();
   const [editing, setEditing] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   return (
     <>
@@ -105,12 +106,19 @@ export function AccountSettings() {
           icon={{ ios: 'rectangle.portrait.and.arrow.right', android: 'logout' }}
           title="Log out"
           onPress={() => confirmAction('Log out?', 'You will need your email and password to log in again.', 'Log out', () => void signOut())}
+        />
+        <ListRow
+          icon={{ ios: 'trash', android: 'delete' }}
+          title="Delete account"
+          subtitle={user.role === 'tuition' ? 'Ask us to delete your institute and its data' : 'Permanently delete your account and data'}
+          onPress={() => setDeleting(true)}
           last
         />
       </Card>
 
       <EditDetailsSheet visible={editing} onClose={() => setEditing(false)} />
       <ChangePasswordSheet visible={changingPassword} onClose={() => setChangingPassword(false)} />
+      <DeleteAccountSheet visible={deleting} onClose={() => setDeleting(false)} />
     </>
   );
 }
@@ -287,3 +295,94 @@ const styles = StyleSheet.create({
   listCard: { paddingVertical: 0 },
   done: { fontSize: 15, lineHeight: 22 },
 });
+
+/**
+ * Deleting the account (App Store guideline 5.1.1(v)): what goes, then the
+ * password to confirm. A tuition's own account sends a request instead, since
+ * its batches, tests and members' records go with it.
+ */
+export function DeleteAccountSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const palette = usePalette();
+  const user = useSignedInUser();
+  const { deleteAccount } = useAuth();
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [requested, setRequested] = useState(false);
+  const owner = user.role === 'tuition';
+
+  const [openedFor, setOpenedFor] = useState(false);
+  if (visible !== openedFor) {
+    setOpenedFor(visible);
+    if (visible) {
+      setPassword('');
+      setError(null);
+      setRequested(false);
+    }
+  }
+
+  const go = () => {
+    if (!password) return setError('Enter your password to confirm.');
+    const run = async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        const result = await deleteAccount(password);
+        // A deleted account is logged out and this screen goes away with it.
+        if (result === 'requested') setRequested(true);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Couldn't delete the account. Try again.");
+      } finally {
+        setBusy(false);
+      }
+    };
+    confirmAction(
+      owner ? 'Request deletion?' : 'Delete your account?',
+      owner ? 'Your institute and everything in it will be permanently deleted.' : 'This cannot be undone.',
+      owner ? 'Request deletion' : 'Delete account',
+      () => void run()
+    );
+  };
+
+  const lines = owner
+    ? [
+        'Your institute, its batches, timetable, tests and announcements',
+        "Your login and your institute's logo and details",
+        'Teachers and students keep their own accounts but leave your institute',
+      ]
+    : [
+        'Your login and profile details',
+        'Your test attempts and scores',
+        'Your PYQ practice, self-assessments, XP and streaks',
+        'Any request to join a tuition',
+      ];
+
+  return (
+    <FormSheet
+      visible={visible}
+      title={owner ? 'Delete institute account' : 'Delete account'}
+      onClose={onClose}
+      submitLabel={requested ? 'Done' : owner ? 'Request deletion' : 'Delete my account'}
+      onSubmit={requested ? onClose : go}
+      submitting={busy}
+      error={error}
+    >
+      {requested ? (
+        <Text style={[styles.done, { color: palette.foreground }]}>
+          We have your request. Your institute and its data will be permanently deleted within 7 days, and we will email {user.email} when it is done. You can keep using the app until then.
+        </Text>
+      ) : (
+        <>
+          <Text style={[styles.done, { color: palette.foreground }]}>{owner ? 'This permanently deletes:' : 'This permanently deletes, straight away:'}</Text>
+          {lines.map((line) => (
+            <Text key={line} style={[styles.email, { color: palette.mutedForeground }]}>
+              {'•  '}
+              {line}
+            </Text>
+          ))}
+          <PasswordField label="Your password" value={password} onChangeText={(t) => { setPassword(t); setError(null); }} autoComplete="current-password" textContentType="password" />
+        </>
+      )}
+    </FormSheet>
+  );
+}

@@ -54,12 +54,15 @@ const newExamForm = (): ExamForm => ({
 export function MakePdfFlow({
   onViewPdfs,
   onExit,
+  onRetest,
   bottomInset = 0,
   active = true,
 }: {
   onViewPdfs?: () => void;
   /** Leaves the flow from its first step (back to Papers); what was chosen is kept. */
   onExit?: () => void;
+  /** Called from the done step so the teacher can immediately set this paper as a live test. */
+  onRetest?: (pdfId: string) => void;
   bottomInset?: number;
   /** The tab is on screen; the flow stays mounted (keeping its choices) while other tabs show. */
   active?: boolean;
@@ -276,7 +279,7 @@ export function MakePdfFlow({
       ) : null}
 
       {step === 'done' && made ? (
-        <DoneStep made={made} kind={kind} standard={standardDefault} subject={subject} onViewPdfs={onViewPdfs} onAnother={reset} bottomInset={bottomInset} />
+        <DoneStep made={made} kind={kind} standard={standardDefault} subject={subject} onViewPdfs={onViewPdfs} onAnother={reset} onRetest={onRetest} bottomInset={bottomInset} />
       ) : null}
     </KeyboardSafeView>
   );

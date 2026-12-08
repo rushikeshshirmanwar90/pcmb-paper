@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
-import { confirmAction } from '@/components/account-section';
+import { confirmAction, DeleteAccountSheet } from '@/components/account-section';
 import { Button, ErrorText, Field, LoadingView, MultiChips, Notice, usePalette, useLoad } from '@/components/kit';
 import { useAuth, useSignedInUser } from '@/context/auth-context';
 import { PROGRAM_LABELS, SCHOOL_SUBJECTS, type SchoolSubject } from '@/constants/school';
@@ -27,6 +27,7 @@ export function JoinTuitionScreen() {
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [askAgain, setAskAgain] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   /** What the entered code leads to, while the student confirms it. */
   const [preview, setPreview] = useState<JoinPreview | null>(null);
   /** A teacher code asks which PCMB subjects they teach. */
@@ -173,6 +174,10 @@ export function JoinTuitionScreen() {
           </AuthCard>
         </>
       )}
+      <View style={styles.deleteRow}>
+        <TextLink label="Delete my account" onPress={() => setDeleting(true)} align="center" />
+      </View>
+      <DeleteAccountSheet visible={deleting} onClose={() => setDeleting(false)} />
     </AuthScreen>
   );
 }
@@ -271,6 +276,7 @@ function Confirm({
 }
 
 const styles = StyleSheet.create({
+  deleteRow: { marginTop: 24, alignItems: 'center' },
   notice: { marginBottom: 14 },
   codeInput: { fontSize: 22, fontWeight: '700', letterSpacing: 3, textAlign: 'center' },
   tuition: { gap: 3 },

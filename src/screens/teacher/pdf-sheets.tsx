@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+﻿import React, { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { SmartPdfScreen } from '@/components/smart-pdf-screen';
+import { PdfGeneratingAnimation } from '@/components/pdf-generating-animation';
 import { Button, Card, Chips, DetailRow, ErrorText, Field, FormSheet, Icon, Muted, Notice, SectionTitle, usePalette, type IconName } from '@/components/kit';
 import { useSignedInUser } from '@/context/auth-context';
 import { DateField } from '@/screens/teacher/date-field';
@@ -138,12 +139,14 @@ const STAGE_TEXT: Record<PdfStage, string> = {
  * Marks and duration come from the source and aren't asked here.
  * While `source` is null (still loading), `placeholder` shows instead.
  */
-export function PaperPdfSheet({ source, placeholder, defaultDate, negativeMarks = 0, onClose }: {
+export function PaperPdfSheet({ source, placeholder, defaultDate, negativeMarks = 0, onClose, onDone }: {
   source: PaperSource | null;
   placeholder?: ReactNode;
   defaultDate?: Date;
   negativeMarks?: number;
   onClose: () => void;
+  /** Called instead of onClose when the teacher taps Done after a successful PDF creation. */
+  onDone?: () => void;
 }) {
   const palette = usePalette();
   const user = useSignedInUser();
@@ -209,7 +212,7 @@ export function PaperPdfSheet({ source, placeholder, defaultDate, negativeMarks 
       title={made ? 'PDF ready' : 'Generate PDF'}
       onClose={busy ? () => {} : onClose}
       submitLabel={made ? 'Done' : 'Make PDF'}
-      onSubmit={() => void make()}
+      onSubmit={made ? (onDone ?? onClose) : () => void make()}
       submitting={busy}
       error={error}
     >
@@ -224,7 +227,7 @@ export function PaperPdfSheet({ source, placeholder, defaultDate, negativeMarks 
           <MadePdfs pdfs={made} onError={setError} />
         </>
       ) : (
-        <>
+        <View style={styles.formContent}>
           <SectionTitle title="Paper details" />
           <Field label="Paper title" value={titleValue} onChangeText={(t) => setTitle(t.slice(0, 200))} placeholder={source.title || 'e.g. Kinematics weekly test'} returnKeyType="done" editable={!busy} />
           <DateField label="Date on the paper" value={date} onChange={setDate} />
@@ -261,13 +264,9 @@ export function PaperPdfSheet({ source, placeholder, defaultDate, negativeMarks 
           />
           <Muted>The paper uses your saved paper style (font, columns, spacing and institute logo) from Make PDF.</Muted>
 
-          {busy ? (
-            <View style={styles.progress} accessibilityLiveRegion="polite">
-              <ActivityIndicator color={palette.primary} />
-              <Text style={[styles.progressText, { color: palette.mutedForeground }]}>{STAGE_TEXT[stage]}</Text>
-            </View>
-          ) : null}
-        </>
+          {/* Animation overlay — covers the form while generating */}
+          {busy && stage ? <PdfGeneratingAnimation stage={stage} questionCount={source.questions.length} /> : null}
+        </View>
       )}
     </FormSheet>
   );
@@ -281,7 +280,7 @@ export function PaperPdfSheet({ source, placeholder, defaultDate, negativeMarks 
  * teacher). Questions only: no answers or solutions. While `questions` is null
  * (still loading), `placeholder` shows instead.
  */
-export function SmartSlidesSheet({ title, subtitle, questions, standard, fallbackSubject, placeholder, onClose }: {
+export function SmartSlidesSheet({ title, subtitle, questions, standard, fallbackSubject, placeholder, onClose, onDone }: {
   title: string;
   subtitle?: string;
   questions: Question[] | null;
@@ -289,6 +288,8 @@ export function SmartSlidesSheet({ title, subtitle, questions, standard, fallbac
   fallbackSubject: string;
   placeholder?: ReactNode;
   onClose: () => void;
+  /** Called instead of onClose when the teacher taps Done after successful slide creation. */
+  onDone?: () => void;
 }) {
   const palette = usePalette();
   const [made, setMade] = useState<SavedPdf | null>(null);
@@ -315,7 +316,7 @@ export function SmartSlidesSheet({ title, subtitle, questions, standard, fallbac
             <DoneHead title="Your slides are ready" text="Saved in My PDFs on this phone. Open them, show them in class, or share them." />
             <ErrorText message={error} />
             <MadePdfs pdfs={[made]} onError={setError} />
-            <Button label="Done" variant="secondary" onPress={onClose} />
+            <Button label="Done" variant="secondary" onPress={onDone ?? onClose} />
           </ScrollView>
         ) : !questions.length ? (
           <View style={styles.body}><Notice title="No questions" text="There are no questions to put on slides." /></View>
@@ -338,6 +339,7 @@ export function SmartSlidesSheet({ title, subtitle, questions, standard, fallbac
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pair: { flexDirection: 'row', gap: 10 },
+  formContent: { gap: 16 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: {
     maxHeight: '80%',

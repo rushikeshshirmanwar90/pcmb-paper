@@ -47,6 +47,13 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   updateProfile: (changes: Partial<Pick<AuthUser, 'name' | 'phone' | 'parentPhone'>>) => Promise<void>;
+  /**
+   * Deletes the account, confirmed with its password. Students, teachers and
+   * people not yet in a tuition are deleted at once and logged out ("deleted").
+   * A tuition's own account holds its members' data, so its deletion is a
+   * request the platform completes ("requested"); it stays logged in.
+   */
+  deleteAccount: (password: string) => Promise<'deleted' | 'requested'>;
   /** Reloads the user, e.g. after the tuition changed their batch. */
   refresh: () => Promise<void>;
   /** Tries the saved login again after the server couldn't be reached. */
@@ -163,6 +170,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setAccount(next);
   }, []);
 
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      const result = await api<{ ok: boolean; requested?: boolean }>('/auth/me/delete', { method: 'DELETE', body: { password } });
+      if (result.requested) return 'requested' as const;
+      await forget();
+      return 'deleted' as const;
+    },
+    [forget]
+  );
+
   const refresh = useCallback(async () => {
     const { user: next } = await api<{ user: AuthUser }>('/auth/me');
     setAccount(next);
@@ -184,8 +201,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const user = useMemo(() => (account && workspace && workspace !== account.role && workspaces.includes(workspace) ? { ...account, role: workspace } : account), [account, workspace, workspaces]);
 
   const value = useMemo(
-    () => ({ status, user, workspaces, workspace, switchWorkspace, signIn, register, signOut: forget, changePassword, updateProfile, refresh, retry }),
-    [status, user, workspaces, workspace, switchWorkspace, signIn, register, forget, changePassword, updateProfile, refresh, retry]
+    () => ({ status, user, workspaces, workspace, switchWorkspace, signIn, register, signOut: forget, changePassword, updateProfile, deleteAccount, refresh, retry }),
+    [status, user, workspaces, workspace, switchWorkspace, signIn, register, forget, changePassword, updateProfile, deleteAccount, refresh, retry]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -2,11 +2,12 @@ import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, DetailRow, ErrorText, ErrorView, Field, Icon, Muted, Notice, SectionTitle, Segmented, SkeletonCards, useLoad, usePalette } from '@/components/kit';
+import { MultiSelectDropdown } from '@/components/multi-select-dropdown';
 import { useCacheKeys } from '@/hooks/use-cache-keys';
 import { bumpDataVersion } from '@/context/data-version';
 import { FlowPage } from '@/screens/teacher/create-test/flow-page';
 import { useLeaveCreateTest, useTestDraft } from '@/screens/teacher/create-test/draft';
-import { deriveScope, isDerived, printedClass } from '@/screens/teacher/create-test/scope';
+import { deriveScope, isDerived, printedClass, uniqueLabels } from '@/screens/teacher/create-test/scope';
 import { DateField } from '@/screens/teacher/date-field';
 import { durationProblem, marksProblem, maxMarks, scheduleProblem, suggestClosing, timeOf, withDay, withTime } from '@/screens/teacher/test-schedule';
 import { TimeField } from '@/screens/tuition/time-field';
@@ -49,7 +50,11 @@ export function SetupScreen() {
   const derived = isDerived(derivation) ? derivation : null;
   const subjects = draft.selections.map(s => s.subject);
   const subject = subjects.join(', ');
-  const ready = !!derived && subjects.every(s => derived.subjects.includes(s)) && !selectionProblem(draft.selections);
+  const ready = draft.fromPdfId
+    ? !!derived && draft.questions.length > 0
+    : !!derived && subjects.every(s => derived.subjects.includes(s)) && !selectionProblem(draft.selections);
+  const all = batches.data ?? [];
+  const labels = uniqueLabels(all);
 
   // Only to show how many students can take it; creating the test never waits for it.
   const audienceKey = draft.batchIds.slice().sort().join(',');
@@ -78,7 +83,15 @@ export function SetupScreen() {
       : scheduleProblem({ mode, opensAt: opens, closesAt: closes, durationMinutes: 0 }));
 
   const problem = () =>
-    (!ready ? 'Finish subject selections on page 1.' : null) ??
+    (!ready
+      ? draft.fromPdfId
+        ? draft.batchIds.length === 0
+          ? 'Choose a batch.'
+          : !derived
+          ? 'The selected batches are not compatible.'
+          : 'Could not prepare the test from this PDF.'
+        : 'Finish subject selections on page 1.'
+      : null) ??
     timingProblem();
 
   const [tried, setTried] = useState(false);
@@ -228,7 +241,7 @@ export function SetupScreen() {
   return (
     <FlowPage
       title="New test"
-      subtitle="Step 2 of 2 · When and marking"
+      subtitle={draft.fromPdfId ? 'Batch and schedule' : 'Step 2 of 2 · When and marking'}
       onBack={() => router.back()}
       onClose={leave}
       error={error}
@@ -239,7 +252,6 @@ export function SetupScreen() {
             label={mode === 'now' ? 'Publish test' : 'Schedule test'}
             onPress={() => void create()}
             loading={submitting}
-            disabled={!ready}
             style={styles.flex2}
           />
         </View>
@@ -249,28 +261,74 @@ export function SetupScreen() {
         <SkeletonCards count={2} lines={2} label="Loading test details" />
       ) : !batches.data && batches.error ? (
         <ErrorView message={batches.error} onRetry={batches.reload} />
-      ) : !ready ? (
+      ) : !ready && !draft.fromPdfId ? (
         <Notice tone="warning" title="Finish step 1 first" text="Go back and choose batches, subjects and questions for each subject." />
       ) : (
         <>
-          <SectionTitle title="Who can take it" />
-          <Card style={styles.audienceCard}>
-            <View style={[styles.audienceIcon, { backgroundColor: palette.successSoft }]}>
-              <Icon name={{ ios: 'person.3.fill', android: 'groups' }} color={palette.successInk} size={20} />
-            </View>
-            <View style={styles.flex}>
-              <Text style={[styles.audienceTitle, { color: palette.foreground }]}>All students of the selected batches</Text>
-              <Text style={[styles.audienceText, { color: palette.mutedForeground }]}>
-                {batchNames ? `${batchNames}. ` : ''}No restrictions: every enrolled student can start the test without asking for access.
-              </Text>
-              {audience.data ? (
-                <Text style={[styles.audienceText, { color: palette.mutedForeground }]}>
-                  {audience.data.students.length} student{audience.data.students.length === 1 ? '' : 's'} can take it
-                </Text>
-              ) : null}
-            </View>
-          </Card>
+          {/* ── PDF pre-fill notice ── */}
+          {draft.fromPdfId ? (
+            <>
+              <Notice
+                tone="info"
+                title={`"${draft.title}" · ${draft.questions.length} question${draft.questions.length === 1 ? '' : 's'}`}
+                text="Title and questions are pre-filled from your saved paper."
+              />
 
+              {/* ── Batch picker (shown only for PDF path) ── */}
+              <SectionTitle title="Batch" />
+              {!batches.data && batches.loading ? (
+                <SkeletonCards count={1} lines={1} label="Loading batches" />
+              ) : !batches.data && batches.error ? (
+                <ErrorView message={batches.error} onRetry={batches.reload} />
+              ) : all.length === 0 ? (
+                <Notice tone="warning" title="No batches yet" text="Your tuition has no batches, so a test can't be set yet." />
+              ) : (
+                <MultiSelectDropdown
+                  label="Batches"
+                  options={labels.map((l) => l.label)}
+                  selected={labels.filter((l) => draft.batchIds.includes(l.id)).map((l) => l.label)}
+                  onSelect={(picked) => {
+                    const ids = labels.filter((l) => picked.includes(l.label)).map((l) => l.id);
+                    update({ batchIds: ids });
+                  }}
+                  placeholder="Choose batches"
+                  selectedLabel={(n) => `${n} batch${n === 1 ? '' : 'es'}`}
+                  applyOnDone
+                  searchable
+                  showSelectedChips
+                  icon={{ ios: 'person.3', android: 'groups', web: 'groups' }}
+                />
+              )}
+              {derivation && !derived && 'error' in derivation ? (
+                <Notice tone="warning" text={(derivation as { error: string }).error} live />
+              ) : null}
+            </>
+          ) : null}
+
+          {/* ── Audience summary (only when batches are chosen) ── */}
+          {(!draft.fromPdfId || derived) ? (
+            <>
+              {!draft.fromPdfId ? <SectionTitle title="Who can take it" /> : null}
+              <Card style={styles.audienceCard}>
+                <View style={[styles.audienceIcon, { backgroundColor: palette.successSoft }]}>
+                  <Icon name={{ ios: 'person.3.fill', android: 'groups' }} color={palette.successInk} size={20} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={[styles.audienceTitle, { color: palette.foreground }]}>All students of the selected batches</Text>
+                  <Text style={[styles.audienceText, { color: palette.mutedForeground }]}>
+                    {batchNames ? `${batchNames}. ` : ''}No restrictions: every enrolled student can start the test without asking for access.
+                  </Text>
+                  {audience.data ? (
+                    <Text style={[styles.audienceText, { color: palette.mutedForeground }]}>
+                      {audience.data.students.length} student{audience.data.students.length === 1 ? '' : 's'} can take it
+                    </Text>
+                  ) : null}
+                </View>
+              </Card>
+            </>
+          ) : null}
+
+          {/* ── Timing ── */}
           <SectionTitle title="When" />
           <Segmented
             label="When it opens"
@@ -309,6 +367,7 @@ export function SetupScreen() {
             </>
           )}
 
+          {/* ── Marks ── */}
           <SectionTitle title="Marks" />
           <View style={styles.row}>
             <View style={styles.flex}>

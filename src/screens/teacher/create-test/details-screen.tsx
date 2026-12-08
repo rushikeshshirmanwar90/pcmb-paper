@@ -5,7 +5,7 @@ import { MultiSelectDropdown } from '@/components/multi-select-dropdown';
 import { Button, DetailRow, ErrorView, Field, Muted, Notice, SectionTitle, SkeletonCards, useLoad } from '@/components/kit';
 import { useCacheKeys } from '@/hooks/use-cache-keys';
 import { FlowPage } from '@/screens/teacher/create-test/flow-page';
-import { useLeaveCreateTest, useTestDraft } from '@/screens/teacher/create-test/draft';
+import { useLeaveCreateTest, useSkipLeaveGuard, useTestDraft } from '@/screens/teacher/create-test/draft';
 import { SubjectSelector } from '@/screens/teacher/question-selection/subject-selector';
 import { selectedQuestions, selectionProblem } from '@/screens/teacher/question-selection/model';
 import { classText, deriveScope, isDerived, scopeId, uniqueLabels } from '@/screens/teacher/create-test/scope';
@@ -22,8 +22,9 @@ import { schoolApi } from '@/services/school-api';
  */
 export function DetailsScreen() {
   const router = useRouter();
-  const { draft, update } = useTestDraft();
+  const { draft, update, markSaved } = useTestDraft();
   const leave = useLeaveCreateTest();
+  const skipGuard = useSkipLeaveGuard();
   // Shared by both pages of Create Test: the second page doesn't ask again.
   const { testBatches: batchesKey } = useCacheKeys();
   const batches = useLoad(() => schoolApi.testBatches(), [batchesKey], { cacheKey: batchesKey });
@@ -175,6 +176,7 @@ export function DetailsScreen() {
         }}
         negativeMarks={Number(draft.wrong) || 0}
         onClose={closeSheet}
+        onDone={() => { skipGuard(() => router.dismissAll()); }}
       />
     ) : null}
     {sheet === 'smart' ? (
@@ -185,6 +187,7 @@ export function DetailsScreen() {
         standard={derived?.standard}
         fallbackSubject={draft.subject}
         onClose={closeSheet}
+        onDone={() => { skipGuard(() => router.dismissAll()); }}
       />
     ) : null}
     </>
