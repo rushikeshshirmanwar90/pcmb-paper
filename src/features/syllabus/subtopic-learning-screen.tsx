@@ -10,7 +10,7 @@ import { useSignedInUser } from '@/context/auth-context';
 import { useDataVersion } from '@/context/data-version';
 import { useTabNavigation } from '@/context/tab-context';
 import type { ExplainMode, StudyArea } from '@/features/ai-learning/api';
-import { ExplanationView } from '@/features/ai-learning/explanation-view';
+import { Disclosure, ExplanationNotice, ExplanationView } from '@/features/ai-learning/explanation-view';
 import { resolveArea } from '@/features/ai-learning/navigation';
 import { useCompanion } from '@/features/ai-learning/state';
 import { useExplanation } from '@/features/ai-learning/use-explanation';
@@ -231,7 +231,7 @@ function ExplainCard({ cell, grounded, level, read }: { cell: string; grounded: 
       {state?.result ? (
         <View style={[styles.answer, state.busy && styles.stale]}>
           <ExplanationView explanation={state.result} />
-          <Muted>{state.result.notice}</Muted>
+          <ExplanationNotice explanation={state.result} />
         </View>
       ) : null}
       {read ? <Reading read={read} /> : null}
@@ -239,14 +239,13 @@ function ExplainCard({ cell, grounded, level, read }: { cell: string; grounded: 
   );
 }
 
-/** Where to read the topic in the NCERT textbook. */
+/** Where to read the topic in the NCERT textbook: closed until the student wants it. */
 function Reading({ read }: { read: ReadingPointer }) {
   return (
-    <>
-      <Fact icon={{ ios: 'book', android: 'menu_book' }} text={read.sections.length ? 'Read it in your textbook' : 'Find it in your textbook'} />
+    <Disclosure icon={{ ios: 'book', android: 'menu_book' }} title={read.sections.length ? 'Read it in your textbook' : 'Find it in your textbook'}>
       <Muted>{read.book}</Muted>
       {read.sections.map((s) => <Muted key={s}>{s}</Muted>)}
-    </>
+    </Disclosure>
   );
 }
 

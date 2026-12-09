@@ -14,11 +14,12 @@ function load(path, deps) {
   vm.runInNewContext(outputText, { exports, require: key => { assert(key in deps, key); return deps[key]; } });
   return exports;
 }
-const React = { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) };
+let open = false; // what every Disclosure's useState starts as, so a test can see it opened
+const React = { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }), useState: v => [typeof v === 'boolean' ? open : v, () => {}] };
 const palette = new Proxy({}, { get: (_, key) => String(key) }); // every colour is its own name
-const { ExplanationView } = load('../src/features/ai-learning/explanation-view.tsx', {
+const { ExplanationView, ExplanationNotice, Disclosure } = load('../src/features/ai-learning/explanation-view.tsx', {
   react: React,
-  'react-native': { View: 'View', StyleSheet: { create: x => x } },
+  'react-native': { View: 'View', Pressable: 'Pressable', StyleSheet: { create: x => x } },
   '@/components/app-text': { Text: 'Text' },
   '@/components/kit': { Icon: 'Icon', usePalette: () => palette },
   '@/components/math-text': { MathText: 'MathText' },
@@ -92,4 +93,46 @@ test('an explanation from an older server, with text only, is shown as before', 
     assert.equal(view.type, 'MathText');
     assert.equal(view.props.text, 'plain version');
   }
+});
+
+test('key words in text, points and steps are shown bold; labels and equations are left as they are', () => {
+  const nodes = expand(ExplanationView({ explanation: { ...explanation, sections: [
+    { title: 'The idea', kind: 'idea', blocks: [{ type: 'text', text: 'The **solubility product** is fixed.' }] },
+    { title: 'Key terms', kind: 'terms', blocks: [{ type: 'bullets', items: [{ label: '$K_{sp}$', text: 'the **constant**' }] }] },
+    { title: 'How it works', kind: 'steps', blocks: [{ type: 'steps', items: ['**Dissolve** the salt.'] }, { type: 'formula', tex: 'K = s^2' }] },
+  ] } }));
+  const byText = t => nodes.find(n => n.type === 'MathText' && n.props.text === t);
+  for (const t of ['The **solubility product** is fixed.', 'the **constant**', '**Dissolve** the salt.']) assert.equal(byText(t).props.emphasis, true, t);
+  assert(!byText('$K_{sp}$').props.emphasis, 'a symbol label is plain maths');
+  assert(!byText('$$K = s^2$$').props.emphasis, 'an equation is plain maths');
+});
+
+test('a disclosure is one tappable row until opened, then shows its details', () => {
+  open = false;
+  const closed = expand(Disclosure({ icon: { ios: 'book', android: 'menu_book' }, title: 'Read it in your textbook', children: 'Chapter 7, page 12' }));
+  const row = closed.find(n => n.type === 'Pressable');
+  assert.equal(row.props.accessibilityRole, 'button');
+  assert.equal(row.props.accessibilityState.expanded, false);
+  assert.match(words(closed), /Read it in your textbook/);
+  assert.doesNotMatch(words(closed), /Chapter 7/, 'details stay hidden until tapped');
+  open = true;
+  const opened = expand(Disclosure({ icon: { ios: 'book', android: 'menu_book' }, title: 'Read it in your textbook', children: 'Chapter 7, page 12' }));
+  assert.match(words(opened), /Chapter 7, page 12/);
+  assert.equal(opened.find(n => n.type === 'Pressable').props.accessibilityState.expanded, true);
+  open = false;
+});
+
+test('the AI notice is one small line while reading; the full notice and source open on tap', () => {
+  const grounded = { ...explanation, grounded: true, notice: 'AI-generated explanation based on the textbook section.', source: { standard: '11th', subject: 'Chemistry', chapter: 'Equilibrium', chapterNumber: '7', topic: 'Ionic Equilibrium', topicNumber: '7.13' } };
+  open = false;
+  const closed = expand(ExplanationNotice({ explanation: grounded }));
+  assert.match(words(closed), /^AI explanation · may have mistakes$/);
+  open = true;
+  const opened = words(expand(ExplanationNotice({ explanation: grounded })));
+  assert.match(opened, /AI-generated explanation based on the textbook section\./);
+  assert.match(opened, /Based on: Class 11th Chemistry · Equilibrium · 7\.13 Ionic Equilibrium/);
+  const general = words(expand(ExplanationNotice({ explanation: { ...explanation, grounded: false, notice: 'General.' } })));
+  assert.match(general, /General AI explanation · may have mistakes/);
+  assert.doesNotMatch(general, /Based on/, 'a general explanation names no source');
+  open = false;
 });

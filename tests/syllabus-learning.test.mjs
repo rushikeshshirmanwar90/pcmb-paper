@@ -168,7 +168,7 @@ function screenHarness({ id, user = { program: 'JEE', track: 'JEE' }, chapters, 
     '@/features/ai-learning/navigation': navigation,
     '@/features/ai-learning/state': { useCompanion: () => (plan instanceof Error ? { data: null, error: plan.message, retry: () => retries.push(1) } : { data: plan, retry() {} }) },
     '@/features/ai-learning/use-explanation': { useExplanation: cell => { explained.push(cell); return { state: explanation, ask: mode => asked.push(mode) }; } },
-    '@/features/ai-learning/explanation-view': { ExplanationView: 'ExplanationView' },
+    '@/features/ai-learning/explanation-view': { ExplanationView: 'ExplanationView', ExplanationNotice: 'ExplanationNotice', Disclosure: 'Disclosure' },
     '@/services/school-api': { dayLabel: iso => `on ${iso}` },
     '@/services/student-api': { ...levels, studentApi: { roadmap: subject => { requested.push(subject); return { chapters: roadmap }; }, syllabusUnit: unitId => { unitRequests.push(unitId); return unit; } } },
     '@/design/type': { face: {} },
@@ -370,7 +370,8 @@ describe('learning and testing the topic', () => {
     assert(!h.button('Explain this topic'));
     // Laid out in headed sections by ExplanationView (see explanation-view.tsx).
     assert.equal(h.nodes.find(n => n.type === 'ExplanationView').props.explanation, result);
-    assert(text(h.nodes).includes(result.notice));
+    // The notice is one small line that opens on tap (ExplanationNotice), not text in the way.
+    assert.equal(h.nodes.find(n => n.type === 'ExplanationNotice').props.explanation, result);
     chips.props.onChange('detailed');
     assert.deepEqual([...h.asked], ['detailed']);
   });

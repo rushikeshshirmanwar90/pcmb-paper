@@ -118,42 +118,57 @@ function WebKaTeXRenderer({
   fontSize,
   color,
   style,
+  emphasis = false,
 }: {
   text: string;
   fontSize: number;
   color: string;
   style?: any;
+  emphasis?: boolean;
 }) {
   const pieces = useMemo(() => splitLatex(text), [text]);
 
   const htmlContent = useMemo(() => {
-    return pieces
-      .map((p) => {
-        if (p.kind === 'text') {
-          // Escape HTML
-          const escaped = p.value
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/\n/g, '<br/>');
-          return `<span>${escaped}</span>`;
+    const html: string[] = [];
+    // With emphasis, **words** are bold; a bold run may continue past a formula.
+    let bold = false;
+    for (const p of pieces) {
+      if (p.kind === 'text') {
+        // Escape HTML
+        const escaped = p.value
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\n/g, '<br/>');
+        if (!emphasis) {
+          html.push(`<span>${escaped}</span>`);
+          continue;
         }
-        try {
-          const rendered = katex.renderToString(p.value, {
-            displayMode: p.display,
-            throwOnError: false,
-            strict: 'ignore',
-            output: 'htmlAndMathml',
-          });
-          return p.display
-            ? `<div class="katex-display-wrap" style="margin: 6px 0; overflow-x: auto; overflow-y: hidden; max-width: 100%;">${rendered}</div>`
-            : `<span class="katex-inline-wrap" style="margin: 0 2px;">${rendered}</span>`;
-        } catch {
-          return `<span>${p.value}</span>`;
+        const parts = escaped.split('**');
+        let out = '';
+        for (let i = 0; i < parts.length; i++) {
+          if (i > 0) bold = !bold;
+          out += bold ? `<strong>${parts[i]}</strong>` : parts[i];
         }
-      })
-      .join('');
-  }, [pieces]);
+        html.push(`<span>${out}</span>`);
+        continue;
+      }
+      try {
+        const rendered = katex.renderToString(p.value, {
+          displayMode: p.display,
+          throwOnError: false,
+          strict: 'ignore',
+          output: 'htmlAndMathml',
+        });
+        html.push(p.display
+          ? `<div class="katex-display-wrap" style="margin: 6px 0; overflow-x: auto; overflow-y: hidden; max-width: 100%;">${rendered}</div>`
+          : `<span class="katex-inline-wrap" style="margin: 0 2px;">${rendered}</span>`);
+      } catch {
+        html.push(`<span>${p.value}</span>`);
+      }
+    }
+    return html.join('');
+  }, [pieces, emphasis]);
 
   // Use dangerouslySetInnerHTML on Web
   return (
@@ -184,9 +199,11 @@ export interface MathTextProps {
   color?: string;
   /** Style applied to wrapper. */
   style?: any;
+  /** Show **words** in bold (AI explanations mark their key words this way). Off by default. */
+  emphasis?: boolean;
 }
 
-export function MathText({ text: rawText, fontSize = 14, color, style }: MathTextProps) {
+export function MathText({ text: rawText, fontSize = 14, color, style, emphasis = false }: MathTextProps) {
   const scheme = useColorScheme();
   const dark = scheme === 'dark';
   const palette = getPalette(dark);
@@ -197,10 +214,19 @@ export function MathText({ text: rawText, fontSize = 14, color, style }: MathTex
   const text = (rawText || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   if (!text) return null;
 
+  // Words only, with **key words**: nested text, so bold runs wrap with the sentence.
+  if (emphasis && !hasLatex(text)) {
+    return (
+      <Text style={[{ color: textColor, fontSize, lineHeight: Math.round(fontSize * 1.45) }, style]}>
+        {text.split('**').map((part, i) => (i % 2 ? <Text key={i} style={{ fontWeight: '700' }}>{part}</Text> : part))}
+      </Text>
+    );
+  }
+
   // Web path: render KaTeX directly into DOM
   if (Platform.OS === 'web') {
     if (hasLatex(text)) {
-      return <WebKaTeXRenderer text={text} fontSize={fontSize} color={textColor} style={style} />;
+      return <WebKaTeXRenderer text={text} fontSize={fontSize} color={textColor} style={style} emphasis={emphasis} />;
     }
     return (
       <Text style={[{ color: textColor, fontSize, lineHeight: Math.round(fontSize * 1.45) }, style]}>
@@ -211,7 +237,7 @@ export function MathText({ text: rawText, fontSize = 14, color, style }: MathTex
 
   // Native path: maths drawn with native views (no web view, see native-math.tsx).
   if (hasLatex(text)) {
-    return <NativeLatexText text={text} fontSize={fontSize} color={textColor} style={style} />;
+    return <NativeLatexText text={text} fontSize={fontSize} color={textColor} style={style} emphasis={emphasis} />;
   }
 
   return (

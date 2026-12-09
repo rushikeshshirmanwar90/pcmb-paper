@@ -34,7 +34,7 @@ function harness({ demo = false, starting = false, available = true, cell = 'exa
   const ui = load('../src/features/ai-learning/ui.tsx', { ...shared, '@/components/app-text': { Text: 'Text' }, '@/components/stack-screen': { StackScreen: 'Page' }, '@/design/neo-kit': { NeoText: 'NeoText' }, './state': state });
   const api = { labExplain: async (id, cell, mode) => ({ mode, text: 'Generated help', notice: 'AI-generated study help. Not verified textbook material.', generated: true }) };
   const explanation = load('../src/features/ai-learning/use-explanation.ts', { react: React, './api': api, './state': state });
-  const screens = load('../src/features/ai-learning/screens.tsx', { ...shared, '@/components/math-text': { MathText: 'MathText' }, '@/screens/student/practice/practice-links': place, './sandbox-practice': { SandboxPractice: 'SandboxPractice' }, './state': state, './api': api, './use-explanation': explanation, './explanation-view': { ExplanationView: 'ExplanationView' }, './navigation': navigation, './ui': ui });
+  const screens = load('../src/features/ai-learning/screens.tsx', { ...shared, '@/components/math-text': { MathText: 'MathText' }, '@/screens/student/practice/practice-links': place, './sandbox-practice': { SandboxPractice: 'SandboxPractice' }, './state': state, './api': api, './use-explanation': explanation, './explanation-view': { ExplanationView: 'ExplanationView', ExplanationNotice: 'ExplanationNotice' }, './navigation': navigation, './ui': ui });
   function flatten(node) {
     if (Array.isArray(node)) return node.flatMap(flatten);
     if (!node || typeof node !== 'object') return [];
@@ -150,7 +150,9 @@ test('grounded explanation displays source and notice; loading and unavailable m
   for (const label of ['Simpler', 'Example', 'More Detail']) assert(labels.includes(label));
   assert.match(text, /Generated explanation/);
   assert.match(text, /AI-generated explanation/);
-  for (const label of ['Source: Class ', '12th', 'Chemistry', 'Solutions', '1.1', 'Types of Solutions']) assert(text.includes(label));
+  // The notice and its textbook source sit in ExplanationNotice, closed until tapped (explanation-view.tsx).
+  assert.equal(nodes.find(n => n.type === 'ExplanationNotice').props.explanation, result);
+  for (const label of ['12th', 'Chemistry', 'Solutions', '1.1', 'Types of Solutions']) assert(text.includes(label));
   assert.doesNotMatch(text, /textbooks\.find|_id|mongodb:/);
   assert.match(JSON.stringify(harness({ explanationState: { cell: 'exact', busy: true } }).render('TopicScreen')), /Preparing your explanation/);
   assert.match(JSON.stringify(harness({ explanationState: { cell: 'exact', busy: false, error: 'Reliable textbook material is not available for this topic yet.' } }).render('TopicScreen')), /Reliable textbook material/);

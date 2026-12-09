@@ -111,3 +111,26 @@ unfinished last block; unbalanced `$` is repaired so stray dollar signs never sh
 - Known limits: the model occasionally writes a Unicode `²` in units despite the rule (shown as
   text, harmless); a step's equation may come inline as `... : $$...$$`, which MathText shows on
   its own line.
+
+## Round 2 (2026-12-09): phone feedback
+
+Feedback from screenshots on a phone: no formatting, raw `\ce{...}`, blank space after the
+formula, no bold, and the AI notice and "Read it in your textbook" in the way while reading.
+
+- **Cause of "no formatting" and raw `\ce`:** the phone was still running the app JS from before
+  round 1 (plain `text` through MathText, no mhchem, so every `\ce` piece fell back to its source).
+  The backend had been updated. The user then loaded the new app.
+- **Bold key words:** the format asks for the one or two most important words of each sentence,
+  point and step in `**bold**`. The parser keeps `**` pairs (drops unpaired ones, unwraps bold
+  around maths, strips them from labels and from the plain `text`). `PROMPT_VERSION` 11 → 12.
+  `MathText` got an opt-in `emphasis` prop: bold runs on native (`native-math.tsx` word atoms),
+  web (`<strong>`) and words-only text. Live run (solubility product, all three styles): bold
+  used on 1–2 key terms per line, never whole sentences or maths.
+- **AI notice:** now `ExplanationNotice`, one small muted line ("AI explanation · may have
+  mistakes") that opens on tap to the full notice and the textbook section it is based on.
+- **Textbook pointer:** now a `Disclosure` row ("Read it in your textbook" ▾), closed by default;
+  book, chapter, sections and pages show on tap.
+- **Blank space after the formula:** seen only in the old build, where the whole explanation was
+  one MathText. In the new layout each equation is its own MathText block; to be confirmed on
+  the phone.
+- Backend 104/104 AI-learning tests; app 667/667; typecheck and lint clean in both.

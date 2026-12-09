@@ -632,7 +632,7 @@ function Node({ node, ctx, prev }: { node: MNode; ctx: Ctx; prev?: MNode }): Rea
 // ─── Paragraph ──────────────────────────────────────────────────────────────
 
 type Atom =
-  | { kind: 'word'; text: string; joinNext: boolean }
+  | { kind: 'word'; text: string; joinNext: boolean; bold?: boolean }
   | { kind: 'math'; node: MNode; prev?: MNode; display: boolean; joinNext: boolean; spaceAfter: boolean }
   | { kind: 'break'; blank: boolean };
 
@@ -643,9 +643,11 @@ function topLevel(math: MNode): MNode[] {
   return nodes;
 }
 
-function toAtoms(text: string): Atom[] {
+/** emphasis: **words** are bold; a bold run may continue past a formula. */
+function toAtoms(text: string, emphasis = false): Atom[] {
   const atoms: Atom[] = [];
   const last = () => atoms[atoms.length - 1];
+  let bold = false;
   // Whitespace after an atom: a line may break there, and maths gets a gap.
   const markSpace = () => {
     const a = last();
@@ -668,14 +670,18 @@ function toAtoms(text: string): Atom[] {
           continue;
         }
         const spaced = /\s$/.test(token);
-        atoms.push({ kind: 'word', text: spaced ? token.replace(/\s+$/, ' ') : token, joinNext: !spaced });
+        atoms.push({ kind: 'word', text: spaced ? token.replace(/\s+$/, ' ') : token, joinNext: !spaced, bold });
       }
     });
   };
 
   for (const piece of splitLatex(text)) {
     if (piece.kind === 'text') {
-      addWords(piece.value);
+      if (!emphasis) addWords(piece.value);
+      else piece.value.split('**').forEach((part, i) => {
+        if (i > 0) bold = !bold;
+        addWords(part);
+      });
       continue;
     }
     const tree = mathTree(piece.value, piece.display);
@@ -730,7 +736,7 @@ function toGroups(atoms: Atom[]): Atom[][] {
 function AtomView({ atom, ctx }: { atom: Atom; ctx: Ctx }) {
   if (atom.kind === 'word') {
     return (
-      <Text allowFontScaling={false} style={{ color: ctx.color, fontSize: ctx.fs, lineHeight: Math.round(ctx.fs * WORD_LINE) }}>
+      <Text allowFontScaling={false} style={{ color: ctx.color, fontSize: ctx.fs, lineHeight: Math.round(ctx.fs * WORD_LINE), fontWeight: atom.bold ? '700' : undefined }}>
         {atom.text}
       </Text>
     );
@@ -824,17 +830,19 @@ export type NativeLatexTextProps = {
   fontSize: number;
   color: string;
   style?: object;
+  /** Show **words** in bold. */
+  emphasis?: boolean;
 };
 
 /** Text with LaTeX maths, drawn with native views. */
-export const NativeLatexText = memo(function NativeLatexText({ text, fontSize, color, style }: NativeLatexTextProps) {
+export const NativeLatexText = memo(function NativeLatexText({ text, fontSize, color, style, emphasis = false }: NativeLatexTextProps) {
   // Every size here is in points, so follow the phone's text-size setting by hand.
   const { fontScale } = useWindowDimensions();
   const fs = fontSize * Math.min(Math.max(fontScale, 0.85), 1.6);
-  const groups = useMemo(() => toGroups(toAtoms(text)), [text]);
+  const groups = useMemo(() => toGroups(toAtoms(text, emphasis)), [text, emphasis]);
   const ctx: Ctx = { fs, color, display: false, script: false };
   // Screen readers get the text without TeX markup.
-  const label = useMemo(() => text.replace(/\\[()[\]]|\$+/g, '').replace(/\\([a-zA-Z]+)/g, '$1').replace(/[{}]/g, ''), [text]);
+  const label = useMemo(() => text.replace(/\\[()[\]]|\$+/g, '').replace(/\\([a-zA-Z]+)/g, '$1').replace(/[{}]/g, '').replace(/\*\*/g, ''), [text]);
 
   return (
     <View style={[styles.flow, style]} accessible accessibilityLabel={label}>
