@@ -34,7 +34,7 @@ function harness({ demo = false, starting = false, available = true, cell = 'exa
   const ui = load('../src/features/ai-learning/ui.tsx', { ...shared, '@/components/app-text': { Text: 'Text' }, '@/components/stack-screen': { StackScreen: 'Page' }, '@/design/neo-kit': { NeoText: 'NeoText' }, './state': state });
   const api = { labExplain: async (id, cell, mode) => ({ mode, text: 'Generated help', notice: 'AI-generated study help. Not verified textbook material.', generated: true }) };
   const explanation = load('../src/features/ai-learning/use-explanation.ts', { react: React, './api': api, './state': state });
-  const screens = load('../src/features/ai-learning/screens.tsx', { ...shared, '@/components/math-text': { MathText: 'MathText' }, '@/screens/student/practice/practice-links': place, './sandbox-practice': { SandboxPractice: 'SandboxPractice' }, './state': state, './api': api, './use-explanation': explanation, './navigation': navigation, './ui': ui });
+  const screens = load('../src/features/ai-learning/screens.tsx', { ...shared, '@/components/math-text': { MathText: 'MathText' }, '@/screens/student/practice/practice-links': place, './sandbox-practice': { SandboxPractice: 'SandboxPractice' }, './state': state, './api': api, './use-explanation': explanation, './explanation-view': { ExplanationView: 'ExplanationView' }, './navigation': navigation, './ui': ui });
   function flatten(node) {
     if (Array.isArray(node)) return node.flatMap(flatten);
     if (!node || typeof node !== 'object') return [];

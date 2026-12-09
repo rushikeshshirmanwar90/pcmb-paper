@@ -9,6 +9,7 @@ import { SandboxPractice } from './sandbox-practice';
 import { type ExplainMode, type Activity, type Companion, type Diagnostic, type Mistake, type Profile, type Student, type StudyArea, type StudyStep } from './api';
 import { useCompanion, useLab, useResume, useStudent } from './state';
 import { useExplanation } from './use-explanation';
+import { ExplanationView } from './explanation-view';
 import { resolveArea } from './navigation';
 import { Action, Copy, Empty, Failure, Label, Loading, Meter, openTopic, Page, QuickLink, StudyCard } from './ui';
 
@@ -264,6 +265,6 @@ function ExplainCard({ area }: { area: StudyArea }) {
     {!current ? <Action primary label="Explain This Topic" onPress={() => ask('simpler')} /> : EXPLAIN_MODES.map(m => <Action key={m.mode} label={m.label} disabled={current.busy} loading={current.busy && current.mode === m.mode} onPress={() => ask(m.mode)} />)}
     {current?.busy && <Copy muted>Preparing your explanation. The first one can take a few minutes. You can return to the topic while you wait.</Copy>}
     {current?.error && <Copy>{current.error}</Copy>}
-    {current?.result && <><MathText text={current.result.text} /><Copy muted>{current.result.notice}</Copy>{current.result.source && <Copy muted>Source: Class {current.result.source.standard} · {current.result.source.subject} · {current.result.source.chapter} · {current.result.source.topicNumber} {current.result.source.topic}{current.result.source.subtopic ? ` · ${current.result.source.subtopic}` : ''}</Copy>}</>}
+    {current?.result && <><ExplanationView explanation={current.result} /><Copy muted>{current.result.notice}</Copy>{current.result.source && <Copy muted>Source: Class {current.result.source.standard} · {current.result.source.subject} · {current.result.source.chapter} · {current.result.source.topicNumber} {current.result.source.topic}{current.result.source.subtopic ? ` · ${current.result.source.subtopic}` : ''}</Copy>}</>}
   </Card>;
 }

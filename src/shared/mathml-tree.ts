@@ -1,4 +1,6 @@
 import katex from 'katex';
+// Registers \ce{} (chemical formulas, ions and reactions) on the same KaTeX instance.
+import 'katex/contrib/mhchem';
 
 /**
  * One MathML element from KaTeX's output. Leaf elements (mi, mn, mo, mtext)

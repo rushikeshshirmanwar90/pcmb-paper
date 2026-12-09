@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Text } from '@/components/app-text';
 import { Badge, Button, Card, Chips, EmptyView, ErrorView, Icon, Muted, SectionTitle, useLoad, usePalette } from '@/components/kit';
-import { MathText } from '@/components/math-text';
 import { SkeletonCard } from '@/components/states';
 import { StackScreen } from '@/components/stack-screen';
 import { programOf, programSubjects, type SchoolSubject } from '@/constants/school';
@@ -11,6 +10,7 @@ import { useSignedInUser } from '@/context/auth-context';
 import { useDataVersion } from '@/context/data-version';
 import { useTabNavigation } from '@/context/tab-context';
 import type { ExplainMode, StudyArea } from '@/features/ai-learning/api';
+import { ExplanationView } from '@/features/ai-learning/explanation-view';
 import { resolveArea } from '@/features/ai-learning/navigation';
 import { useCompanion } from '@/features/ai-learning/state';
 import { useExplanation } from '@/features/ai-learning/use-explanation';
@@ -229,8 +229,8 @@ function ExplainCard({ cell, grounded, level, read }: { cell: string; grounded: 
         </>
       ) : null}
       {state?.result ? (
-        <View style={state.busy ? styles.stale : undefined}>
-          <MathText text={state.result.text} fontSize={15} color={palette.foreground} />
+        <View style={[styles.answer, state.busy && styles.stale]}>
+          <ExplanationView explanation={state.result} />
           <Muted>{state.result.notice}</Muted>
         </View>
       ) : null}
@@ -288,6 +288,8 @@ const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 22 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 28 },
+  // The explanation's sections get room from the buttons above and the notice below.
+  answer: { gap: 14, marginTop: 6 },
   // The previous explanation stays readable, dimmed, while the next one is written.
   stale: { opacity: 0.5 },
 });

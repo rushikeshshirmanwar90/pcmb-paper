@@ -168,6 +168,7 @@ function screenHarness({ id, user = { program: 'JEE', track: 'JEE' }, chapters, 
     '@/features/ai-learning/navigation': navigation,
     '@/features/ai-learning/state': { useCompanion: () => (plan instanceof Error ? { data: null, error: plan.message, retry: () => retries.push(1) } : { data: plan, retry() {} }) },
     '@/features/ai-learning/use-explanation': { useExplanation: cell => { explained.push(cell); return { state: explanation, ask: mode => asked.push(mode) }; } },
+    '@/features/ai-learning/explanation-view': { ExplanationView: 'ExplanationView' },
     '@/services/school-api': { dayLabel: iso => `on ${iso}` },
     '@/services/student-api': { ...levels, studentApi: { roadmap: subject => { requested.push(subject); return { chapters: roadmap }; }, syllabusUnit: unitId => { unitRequests.push(unitId); return unit; } } },
     '@/design/type': { face: {} },
@@ -214,7 +215,7 @@ describe('the learning screen', () => {
 
   test('nothing is invented: no explanation, counts or progress beyond stored data', () => {
     const h = screenHarness({ id: idOf() });
-    assert(!h.nodes.some(n => n.type === 'MathText'), 'no explanation until asked');
+    assert(!h.nodes.some(n => n.type === 'ExplanationView' || n.type === 'MathText'), 'no explanation until asked');
     assert(!/\d+ questions|\d+%/.test(text(h.nodes)));
   });
 
@@ -354,7 +355,7 @@ describe('learning and testing the topic', () => {
     const h = screenHarness({ id, unit: verifiedUnit });
     assert.deepEqual([...h.explained], [id], 'explanations are for the exact node ID');
     assert(text(h.nodes).includes('Understand it with AI'));
-    assert(!h.nodes.some(n => n.type === 'MathText'), 'nothing is generated until asked');
+    assert(!h.nodes.some(n => n.type === 'ExplanationView'), 'nothing is generated until asked');
     h.button('Explain this topic').props.onPress();
     assert.deepEqual([...h.asked], ['simpler']);
   });
@@ -367,7 +368,8 @@ describe('learning and testing the topic', () => {
     assert.equal(chips.props.selected, 'example');
     assert.deepEqual({ ...chips.props.labels }, { simpler: 'Explain simply', example: 'Show an example', detailed: 'Go deeper' });
     assert(!h.button('Explain this topic'));
-    assert.equal(h.nodes.find(n => n.type === 'MathText').props.text, 'Vectors add tip to tail.');
+    // Laid out in headed sections by ExplanationView (see explanation-view.tsx).
+    assert.equal(h.nodes.find(n => n.type === 'ExplanationView').props.explanation, result);
     assert(text(h.nodes).includes(result.notice));
     chips.props.onChange('detailed');
     assert.deepEqual([...h.asked], ['detailed']);

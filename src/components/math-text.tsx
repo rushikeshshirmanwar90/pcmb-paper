@@ -3,6 +3,8 @@ import { View, StyleSheet, Platform } from 'react-native';
 // Prose between formulas uses the viewer's font (Chivo in the student look, untouched for teachers); formulas keep their own renderer.
 import { Text } from '@/components/app-text';
 import katex from 'katex';
+// Registers \ce{} (chemical formulas, ions and reactions) on the same KaTeX instance.
+import 'katex/contrib/mhchem';
 import { hasLatex, splitLatex } from '@/shared/latex';
 import { NativeLatexText } from '@/components/native-math';
 import { parseMathNodes, type MathNode, type MathSegment, type AccentType } from '@/shared/mathText';

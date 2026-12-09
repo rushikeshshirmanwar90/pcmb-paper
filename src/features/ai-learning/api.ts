@@ -65,8 +65,19 @@ async function labCall<T>(path: string, { method = 'GET', body, signal, timeoutM
 }
 export const labGet = <T,>(path: string, signal: AbortSignal) => labCall<T>(path, { signal });
 export type ExplainMode = 'simpler' | 'example' | 'detailed';
-/** grounded: built on a confirmed textbook section (named by source); otherwise a general explanation. Older servers send neither flag nor a missing source. */
-export type Explanation = { mode: ExplainMode; text: string; notice: string; generated: true; grounded?: boolean; source?: { standard: string; subject: string; chapter: string; chapterNumber: string; topic: string; topicNumber: string; subtopic?: string } };
+/** An explanation's headed part, as the server parsed it from the model's reply (see explanation-view.tsx). */
+export type ExplanationSectionKind = 'summary' | 'idea' | 'example' | 'formula' | 'points' | 'terms' | 'steps' | 'problem' | 'given' | 'answer' | 'mistakes' | 'tip' | 'remember' | 'other';
+export type ExplanationBlock =
+  | { type: 'text'; text: string }
+  | { type: 'bullets'; items: { label?: string; text: string }[] }
+  | { type: 'steps'; items: string[] }
+  | { type: 'formula'; tex: string };
+export type ExplanationSection = { title: string; kind: ExplanationSectionKind; blocks: ExplanationBlock[] };
+/**
+ * grounded: built on a confirmed textbook section (named by source); otherwise a general explanation. Older servers send neither flag nor a missing source.
+ * sections: the explanation laid out in headed parts; older servers send only text.
+ */
+export type Explanation = { mode: ExplainMode; text: string; sections?: ExplanationSection[]; notice: string; generated: true; grounded?: boolean; source?: { standard: string; subject: string; chapter: string; chapterNumber: string; topic: string; topicNumber: string; subtopic?: string } };
 // Longer than the server's own generation limit (5 minutes on a CPU-only model), so the
 // server, not the phone, decides when an explanation has failed.
 export const labExplain = (studentId: string, cell: string, mode: ExplainMode, signal?: AbortSignal) =>
