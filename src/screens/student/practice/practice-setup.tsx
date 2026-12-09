@@ -7,8 +7,8 @@ import { Reason } from '@/components/states';
 import { programOf, programSubjects, type SchoolSubject } from '@/constants/school';
 import { useSignedInUser } from '@/context/auth-context';
 import { haptic } from '@/design/haptics';
-import { hardShadow, Neo } from '@/design/tokens';
 import { face } from '@/design/type';
+import { edgeShadow, shape } from '@/design/student-shape';
 import { column, SheetFooter, SheetHeader, type TopicPick } from '@/screens/student/assessment-session';
 import { PreparingPractice } from '@/screens/student/practice/working-screens';
 import {
@@ -252,8 +252,8 @@ function StepLabel({ step, label, done }: { step: number; label: string; done: b
   const palette = usePalette();
   return (
     <View style={styles.labelRow}>
-      <View style={[styles.stepDot, { borderColor: palette.ink, backgroundColor: done ? palette.primary : palette.card }]}>
-        <Text style={[styles.stepNum, { color: palette.ink }]}>{step}</Text>
+      <View style={[styles.stepDot, { borderColor: done ? palette.primary : palette.border, backgroundColor: done ? palette.primary : palette.card }]}>
+        <Text style={[styles.stepNum, { color: done ? palette.onPrimary : palette.foreground }]}>{step}</Text>
       </View>
       <Text style={[styles.label, { color: palette.foreground }]}>{label}</Text>
     </View>
@@ -272,11 +272,11 @@ function CountField({ step, topics, text, onText, error, minutes }: { step: numb
   const [focused, setFocused] = useState(false);
   const { min, max } = questionWindow(topics);
   const disabled = !topics;
-  const edge = error ? palette.dangerInk : palette.ink;
+  const edge = error ? palette.dangerInk : palette.border;
   return (
     <View ref={group} style={styles.field}>
       <StepLabel step={step} label="Number of questions" done={!disabled && !error} />
-      <View style={[styles.countBox, { borderColor: edge, backgroundColor: focused ? palette.primarySoft : palette.card, opacity: disabled ? 0.5 : 1 }, hardShadow(Neo.shadow.md, edge)]}>
+      <View style={[styles.countBox, { borderColor: edge, backgroundColor: focused ? palette.primarySoft : palette.card, opacity: disabled ? 0.5 : 1 }, edgeShadow('md', edge)]}>
         <TextInput
           value={text}
           onChangeText={(t) => onText(t.replace(/[^0-9]/g, ''))}
@@ -328,8 +328,8 @@ function Dropdown({ step, label, value, placeholder, disabledReason = null, onPr
         onPress={onPress}
         style={({ pressed }) => [
           styles.box,
-          { borderColor: palette.ink, backgroundColor: palette.card, opacity: disabled ? 0.5 : 1 },
-          hardShadow(Neo.shadow.md, palette.ink),
+          { borderColor: palette.border, backgroundColor: palette.card, opacity: disabled ? 0.5 : 1 },
+          edgeShadow('md', palette.ink),
           pressed && styles.sink,
         ]}
       >
@@ -348,8 +348,8 @@ function Dropdown({ step, label, value, placeholder, disabledReason = null, onPr
 function Check({ on, round = false }: { on: boolean; round?: boolean }) {
   const palette = usePalette();
   return (
-    <View style={[round ? styles.radio : styles.check, { borderColor: palette.ink, backgroundColor: on ? palette.primary : palette.card }]}>
-      {on ? round ? <View style={[styles.radioDot, { backgroundColor: palette.ink }]} /> : <Icon name={{ ios: 'checkmark', android: 'check' }} color={palette.ink} size={15} /> : null}
+    <View style={[round ? styles.radio : styles.check, { borderColor: on ? palette.primary : palette.border, backgroundColor: on ? palette.primary : palette.card }]}>
+      {on ? round ? <View style={[styles.radioDot, { backgroundColor: palette.onPrimary }]} /> : <Icon name={{ ios: 'checkmark', android: 'check' }} color={palette.onPrimary} size={15} /> : null}
     </View>
   );
 }
@@ -454,7 +454,7 @@ function PinnedSearchTabs({
   const palette = usePalette();
   return (
     <>
-      <View style={[styles.search, { borderColor: palette.ink, backgroundColor: palette.card }]}>
+      <View style={[styles.search, { borderColor: palette.border, backgroundColor: palette.card }]}>
         <Icon name={{ ios: 'magnifyingglass', android: 'search' }} color={palette.mutedForeground} size={16} />
         <TextInput
           value={search}
@@ -660,26 +660,27 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 20, paddingBottom: 32 },
   field: { gap: 8 },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepDot: { width: 24, height: 24, borderRadius: 12, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
+  stepDot: { width: 24, height: 24, borderRadius: 12, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
   stepNum: { fontSize: 12, fontFamily: face.heavy },
   label: { fontSize: 16, fontFamily: face.semibold },
-  box: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 16, paddingVertical: 12, borderWidth: Neo.border.width, borderRadius: Neo.radius.md, marginRight: Neo.shadow.md, marginBottom: Neo.shadow.md },
-  sink: { transform: [{ translateX: 2 }, { translateY: 2 }] },
+  box: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 16, paddingVertical: 12, borderWidth: shape.border, borderRadius: shape.radius.md, marginRight: shape.shadow.md, marginBottom: shape.shadow.md },
+  // Press feedback: neo sinks into its hard shadow; owl (no hard shadow) dims.
+  sink: shape.owl ? { opacity: 0.75 } : { transform: [{ translateX: 2 }, { translateY: 2 }] },
   value: { flex: 1, fontSize: 15, lineHeight: 21, fontFamily: face.medium },
   reason: { fontSize: 13, lineHeight: 18 },
-  countBox: { minHeight: 56, paddingHorizontal: 16, justifyContent: 'center', borderWidth: Neo.border.width, borderRadius: Neo.radius.md, marginRight: Neo.shadow.md, marginBottom: Neo.shadow.md },
+  countBox: { minHeight: 56, paddingHorizontal: 16, justifyContent: 'center', borderWidth: shape.border, borderRadius: shape.radius.md, marginRight: shape.shadow.md, marginBottom: shape.shadow.md },
   countInput: { fontSize: 16, fontFamily: face.medium, minHeight: 48 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 10, borderBottomWidth: Neo.border.width },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 10, borderBottomWidth: shape.divider },
   rowLabel: { fontSize: 15, lineHeight: 21, fontFamily: face.medium },
   rowHint: { fontSize: 13, lineHeight: 18, marginTop: 1 },
-  check: { width: 24, height: 24, borderRadius: Neo.radius.xs, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
-  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 24, height: 24, borderRadius: shape.radius.xs, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: Neo.border.width, borderRadius: Neo.radius.md, paddingHorizontal: 12, minHeight: 48 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: shape.border, borderRadius: shape.radius.md, paddingHorizontal: 12, minHeight: 48 },
   searchInput: { flex: 1, fontSize: 15, minHeight: 44 },
-  clear: { fontSize: 14, fontFamily: face.bold, textDecorationLine: 'underline' },
+  clear: { fontSize: 14, fontFamily: face.bold, textDecorationLine: shape.link },
   overline: { fontSize: 12, letterSpacing: 1.1, fontFamily: face.semibold },
   chapterName: { fontSize: 15, lineHeight: 21, fontFamily: face.semibold },
   groups: { gap: 16 },
-  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: Neo.border.width },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: shape.divider },
 });

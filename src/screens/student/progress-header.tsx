@@ -1,22 +1,27 @@
 import React from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/components/app-text';
-import { Badge, Button, Card, Icon, Muted, ProgressBar, usePalette } from '@/components/kit';
+import { Badge, Button, Card, Icon, Muted, ProgressBar, usePalette, useTextStyles } from '@/components/kit';
 import { useEngagement } from '@/engagement/engagement-provider';
 import type { MeSnapshot } from '@/engagement/engagement-store';
 import { goalFill, goalLabel, levelCaption, levelFill, levelLabel, shouldStack, streakLabel } from '@/engagement/progress-format';
+import { useLook } from '@/design/look';
 import { CountUp } from '@/design/neo-kit';
+import { OwlIconTile } from '@/design/owl-kit';
 import { face } from '@/design/type';
 import { hardShadow, Neo } from '@/design/tokens';
 
 // The top of student Home: streak · today's goal · level, as the server reports
 // them. Hidden when the tuition has engagement switched off. Every number is
 // also spoken, so colour and the bars are never the only signal.
+// Owl look: white tiles (radius 18, beige border, no shadow), a small tinted
+// icon tile on top, a Fredoka number, the bar, a short caption.
 
 export function ProgressHeader() {
   const { enabled, me, status, error, offline, reload } = useEngagement();
   const { width, fontScale } = useWindowDimensions();
   const stack = shouldStack(width, fontScale);
+  const look = useLook();
 
   if (enabled === false) return null;
   if (!me) {
@@ -26,7 +31,7 @@ export function ProgressHeader() {
   return (
     <View style={styles.wrap}>
       {status === 'error' ? <StaleNote offline={offline} onRetry={reload} /> : null}
-      <View style={styles.row}>
+      <View style={[styles.row, look.owl && styles.owlRow]}>
         <StreakChip streak={me.streak} style={stack ? styles.half : styles.third} />
         <GoalChip today={me.today} style={stack ? styles.half : styles.third} />
         <LevelChip xp={me.xp} style={stack ? styles.full : styles.third} />
@@ -37,16 +42,34 @@ export function ProgressHeader() {
 
 function Chip({ label, style, children }: { label: string; style: StyleProp<ViewStyle>; children: React.ReactNode }) {
   const palette = usePalette();
+  const look = useLook();
   return (
-    <View accessible accessibilityLabel={label} style={[styles.chip, { backgroundColor: palette.card, borderColor: palette.border }, hardShadow(Neo.shadow.md, palette.ink), style]}>
+    <View
+      accessible
+      accessibilityLabel={label}
+      style={[styles.chip, { backgroundColor: palette.card, borderColor: palette.border }, look.owl ? [look.frame('lg', 'none'), styles.owlChip] : hardShadow(Neo.shadow.md, palette.ink), style]}
+    >
       {children}
     </View>
   );
 }
 
 /** The three tiles share one layout: icon, a big number that counts up once, an optional bar, and a caption that wraps (never cut off). */
-function Tile({ icon, children, bar, caption }: { icon: React.ComponentProps<typeof Icon>['name']; children: React.ReactNode; bar?: number; caption: string }) {
+function Tile({ icon, children, bar, caption, tint, barColor }: { icon: React.ComponentProps<typeof Icon>['name']; children: React.ReactNode; bar?: number; caption: string; /** Owl: the icon's colour in its tile. */ tint: string; /** Owl: the bar's fill (gold by default). */ barColor?: string }) {
   const palette = usePalette();
+  const look = useLook();
+  if (look.owl) {
+    return (
+      <>
+        <OwlIconTile icon={icon} size={34} radius={11} color={tint} />
+        {children}
+        {bar !== undefined ? <ProgressBar value={bar} color={barColor} /> : null}
+        <Text style={[styles.owlCaption, { color: palette.mutedForeground }]} numberOfLines={2}>
+          {caption}
+        </Text>
+      </>
+    );
+  }
   return (
     <>
       <View style={styles.valueRow}>
@@ -61,12 +84,21 @@ function Tile({ icon, children, bar, caption }: { icon: React.ComponentProps<typ
   );
 }
 
+/** The big number: the look's number style (Fredoka 22 in owl, the neo heavy 28 otherwise). */
+function useNumberStyle() {
+  const t = useTextStyles();
+  const palette = usePalette();
+  return [t.number, { color: palette.foreground }];
+}
+
 function StreakChip({ streak, style }: { streak: MeSnapshot['streak']; style: StyleProp<ViewStyle> }) {
+  const palette = usePalette();
+  const number = useNumberStyle();
   const freezes = streak.freezes > 0 ? ` · ${streak.freezes} freeze${streak.freezes === 1 ? '' : 's'}` : '';
   return (
     <Chip label={streakLabel(streak)} style={style}>
-      <Tile icon={{ ios: streak.current > 0 ? 'flame.fill' : 'flame', android: 'local_fire_department' }} caption={`${streak.current > 0 ? 'day streak' : 'No streak yet'}${freezes}`}>
-        <CountUp to={streak.current} />
+      <Tile icon={{ ios: streak.current > 0 ? 'flame.fill' : 'flame', android: 'local_fire_department' }} caption={`${streak.current > 0 ? 'day streak' : 'No streak yet'}${freezes}`} tint={palette.dangerInk}>
+        <CountUp to={streak.current} style={number} />
       </Tile>
     </Chip>
   );
@@ -74,11 +106,12 @@ function StreakChip({ streak, style }: { streak: MeSnapshot['streak']; style: St
 
 function GoalChip({ today, style }: { today: MeSnapshot['today']; style: StyleProp<ViewStyle> }) {
   const palette = usePalette();
+  const number = useNumberStyle();
   return (
     <Chip label={goalLabel(today)} style={style}>
-      <Tile icon={{ ios: today.goalMet ? 'checkmark.circle.fill' : 'target', android: today.goalMet ? 'check_circle' : 'track_changes' }} bar={goalFill(today) * 100} caption={today.goalMet ? 'Goal done today' : 'XP today'}>
+      <Tile icon={{ ios: today.goalMet ? 'checkmark.circle.fill' : 'target', android: today.goalMet ? 'check_circle' : 'track_changes' }} bar={goalFill(today) * 100} caption={today.goalMet ? 'Goal done today' : 'XP today'} tint={palette.warningInk}>
         <View style={styles.fraction}>
-          <CountUp to={Math.max(0, today.xp)} />
+          <CountUp to={Math.max(0, today.xp)} style={number} />
           <Text style={[styles.of, { color: palette.mutedForeground }]}>/{today.goal}</Text>
         </View>
       </Tile>
@@ -87,10 +120,13 @@ function GoalChip({ today, style }: { today: MeSnapshot['today']; style: StylePr
 }
 
 function LevelChip({ xp, style }: { xp: MeSnapshot['xp']; style: StyleProp<ViewStyle> }) {
+  const palette = usePalette();
+  const look = useLook();
+  const number = useNumberStyle();
   return (
     <Chip label={levelLabel(xp)} style={style}>
-      <Tile icon={{ ios: 'star.fill', android: 'star' }} bar={levelFill(xp) * 100} caption={levelCaption(xp)}>
-        <CountUp to={xp.level} prefix="L" />
+      <Tile icon={{ ios: 'star.fill', android: 'star' }} bar={levelFill(xp) * 100} caption={levelCaption(xp)} tint={palette.violet} barColor={palette.violet}>
+        <CountUp to={xp.level} prefix={look.owl ? 'Lv ' : 'L'} style={number} />
       </Tile>
     </Chip>
   );
@@ -98,7 +134,8 @@ function LevelChip({ xp, style }: { xp: MeSnapshot['xp']; style: StyleProp<ViewS
 
 function HeaderSkeleton({ stack }: { stack: boolean }) {
   const palette = usePalette();
-  const block = [styles.skeleton, { backgroundColor: palette.card, borderColor: palette.secondary }];
+  const look = useLook();
+  const block = [styles.skeleton, { backgroundColor: palette.card, borderColor: palette.secondary }, look.owl && styles.owlSkeleton];
   return (
     <View accessible accessibilityLabel="Loading your progress" style={styles.row}>
       <View style={[block, stack ? styles.half : styles.third]} />
@@ -145,6 +182,11 @@ const styles = StyleSheet.create({
   of: { fontSize: 14, fontFamily: face.semibold, fontVariant: ['tabular-nums'] },
   valueRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   caption: { fontSize: 13, lineHeight: 17, fontFamily: face.medium },
+  // Owl look (Home reference): radius 18, 1.5 border, no shadow, so no shadow space either.
+  owlRow: { columnGap: 10, rowGap: 10 },
+  owlChip: { borderRadius: 18, marginRight: 0, marginBottom: 0, minHeight: 0 },
+  owlCaption: { fontSize: 12, lineHeight: 16, fontFamily: face.bold },
+  owlSkeleton: { borderWidth: 1.5, borderRadius: 18, marginRight: 0, marginBottom: 0, height: 118 },
   skeleton: { height: 96, borderRadius: Neo.radius.lg, borderWidth: Neo.border.width, marginRight: Neo.shadow.md, marginBottom: Neo.shadow.md },
   errorCard: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   stale: { flexDirection: 'row', alignItems: 'center', gap: 8 },

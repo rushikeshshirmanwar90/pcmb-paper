@@ -57,7 +57,8 @@ describe('subject sessions', () => {
   test('sources use the existing scalar or array selector without changing source text', () => {
     assert.equal(bankBody({ ...base, subject: 'Physics' }).source, 'regular');
     assert.deepEqual(bankBody({ ...base, subject: 'Physics', sources: ['regular', 'pyq'], years: ['2020'] }).source, ['regular', 'pyq']);
-    assert.deepEqual(bankBody({ ...base, subject: 'Physics', sources: ['regular', 'pyq'], years: ['2020'] }).years, []);
+    // With PYQs among the sources the years are sent; the server narrows only the PYQs by them.
+    assert.deepEqual(bankBody({ ...base, subject: 'Physics', sources: ['regular', 'pyq'], years: ['2020'] }).years, ['2020']);
   });
   test('both entry points use the shared virtualized dropdown browser, without subject chips or automatic picking', () => {
     const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');

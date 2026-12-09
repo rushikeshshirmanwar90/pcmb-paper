@@ -2,7 +2,7 @@ import React from 'react';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
-import { Card, Icon, SectionTitle, useLoad, usePalette, type IconName } from '@/components/kit';
+import { Card, Icon, SectionTitle, useLoad, usePalette, type IconName, IconTile } from '@/components/kit';
 import { programOf, programSubjects, questionBankOf, type SchoolStandard } from '@/constants/school';
 import { useSignedInUser } from '@/context/auth-context';
 import { useTabDataVersion } from '@/context/data-version';
@@ -11,7 +11,7 @@ import { summaryLine } from '@/screens/student/self-assessment';
 import { ALL_CHAPTER_QUESTIONS, statsAt, type PracticeNode } from '@/screens/student/topic-practice';
 import { studentApi, type AssessmentSummary } from '@/services/student-api';
 import { face } from '@/design/type';
-import { Neo } from '@/design/tokens';
+import { shape } from '@/design/student-shape';
 
 // "Continue where you left off" (Zeigarnik): one card, the most useful
 // unfinished thing. An unfinished self-assessment comes first (its clock may be
@@ -71,9 +71,7 @@ export function ContinueCard({ title = 'Continue' }: { title?: string }) {
               onPress={() => router.push(item.kind === 'assessment' ? assessmentHref({ kind: 'session', id: item.a.id }) : practiceSessionHref(item.node, 'continue'))}
               style={({ pressed }) => [styles.row, pressed && { backgroundColor: palette.muted }]}
             >
-              <View style={[styles.tile, { backgroundColor: palette.primary, borderColor: palette.ink }]}>
-                <Icon name={icon} color={palette.primary} size={20} />
-              </View>
+              <IconTile icon={icon} tone="accent" />
               <View style={styles.flex}>
                 <Text style={[styles.title, { color: palette.foreground }]} numberOfLines={2}>
                   {name}
@@ -95,9 +93,9 @@ export function ContinueCard({ title = 'Continue' }: { title?: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   card: { padding: 0, gap: 0 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 64, borderRadius: Neo.radius.lg - 2 },
-  tile: { width: 40, height: 40, borderRadius: Neo.radius.sm, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 64, borderRadius: shape.radius.lg - 2 },
+  tile: { width: 40, height: 40, borderRadius: shape.radius.sm, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 15, lineHeight: 20, fontFamily: face.bold },
   meta: { fontSize: 13, lineHeight: 18, marginTop: 2 },
-  action: { fontSize: 15, fontFamily: face.bold, textDecorationLine: 'underline' },
+  action: { fontSize: 15, fontFamily: face.bold, textDecorationLine: shape.link },
 });

@@ -14,6 +14,7 @@ export function DoneStep({
   subject,
   onViewPdfs,
   onAnother,
+  onRetest,
   bottomInset,
 }: {
   made: { pdfs: SavedPdf[]; questions: Question[] };
@@ -22,6 +23,8 @@ export function DoneStep({
   subject: string;
   onViewPdfs?: () => void;
   onAnother: () => void;
+  /** Called when the teacher taps "Take as a test" to set this paper as a new test. */
+  onRetest?: (pdfId: string) => void;
   bottomInset: number;
 }) {
   const palette = usePalette();
@@ -103,11 +106,21 @@ export function DoneStep({
             </View>
           </View>
         ))}
-        {/* What next: two quieter choices under the paper's own actions. */}
+        {/* What next: quieter choices under the paper's own actions. */}
         <View style={[styles.actions, styles.next, { borderTopColor: palette.border }]}>
           {onViewPdfs ? <Button style={styles.action} label="Back to papers" variant="tonal" icon={{ ios: 'folder', android: 'folder' }} onPress={onViewPdfs} /> : null}
           <Button style={styles.action} label="Make another" variant="tonal" icon={{ ios: 'plus', android: 'add' }} onPress={onAnother} />
         </View>
+        {/* Retest: use this paper's questions as a new test for a batch. */}
+        {onRetest ? (
+          <Button
+            label="Take as a test"
+            icon={{ ios: 'arrow.clockwise', android: 'replay' }}
+            variant="secondary"
+            onPress={() => onRetest(pdfs[0].id)}
+            accessibilityLabel="Set this paper as a new test for a batch"
+          />
+        ) : null}
         <Text style={[styles.foot, { color: palette.mutedForeground }]}>{questionCount(questions.length)} used from the question bank, unchanged.</Text>
       </View>
     </StepLayout>

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Badge, Button, Card, Chips, ErrorText, ErrorView, Field, LoadingView, Muted, MultiChips, Notice, SectionTitle, useLoad } from '@/components/kit';
+import { Badge, Button, Card, ErrorText, ErrorView, Field, LoadingView, Muted, Notice, SectionTitle, useLoad } from '@/components/kit';
+import { DropdownSelect } from '@/components/dropdown-select';
+import { MultiSelectDropdown } from '@/components/multi-select-dropdown';
 import {
   academicYearChoices,
   academicYearOf,
@@ -9,10 +11,8 @@ import {
   OFFERED_PROGRAMS,
   PROGRAM_INFO,
   PROGRAM_LABELS,
-  SCHOOL_STANDARDS,
   subjectProblem,
   type Program,
-  type SchoolStandard,
   type SchoolSubject,
 } from '@/constants/school';
 import { bumpDataVersion } from '@/context/data-version';
@@ -22,10 +22,14 @@ import { suggestBatchName } from '@/screens/tuition/admin-filters';
 import { InfoRow, programTone } from '@/screens/tuition/admin-ui';
 import { batchHref } from '@/screens/tuition/batch-nav';
 import { showStudents } from '@/screens/tuition/people-nav';
-import { bankNote, classLabel, SetupActions, SubjectHint, TextLink, yearLabel } from '@/screens/tuition/tuition-batches';
+import { BATCH_CLASSES, BOTH, bankNote, CLASS_LABELS, CLASS_WORDS, classLabel, SetupActions, SubjectHint, TextLink, yearLabel, type BatchClass } from '@/screens/tuition/tuition-batches';
 import { tuitionApi, type Batch } from '@/services/tuition-api';
 
 const yearLabels = (years: string[]) => Object.fromEntries(years.map((y) => [y, formatAcademicYear(y)]));
+
+/** The value shown as `label` in a dropdown (dropdowns list labels), or null. */
+const valueOf = <T extends string>(choices: readonly T[], labels: Partial<Record<T, string>>, label: string): T | null =>
+  choices.find((c) => (labels[c] ?? c) === label) ?? null;
 
 /** Loads the existing batch names first, so the suggested name and the duplicate check see them. */
 export function NewBatchScreen() {
@@ -49,8 +53,9 @@ export function NewBatchScreen() {
 }
 
 /**
- * Making a batch in one short form: program, class, academic year, a
- * suggested name and the program's subjects. Teachers, the classroom and
+ * Making a batch in one short form: program, class (11th, 12th, or both when
+ * the batch is taught both classes' syllabus), academic year, a suggested name
+ * and the program's subjects. Teachers, the classroom and
  * timings come after, from the next steps it shows. "Create another batch"
  * keeps the program, class and year and suggests the next name.
  */
@@ -61,7 +66,8 @@ function NewBatchForm({ batches }: { batches: Batch[] }) {
   const currentYear = academicYearOf();
   const years = academicYearChoices(currentYear);
   const [program, setProgram] = useState<Program | null>(null);
-  const [standard, setStandard] = useState<SchoolStandard | null>(null);
+  // 11th, 12th, or both in the one batch.
+  const [standard, setStandard] = useState<BatchClass | null>(null);
   const [academicYear, setAcademicYear] = useState(currentYear);
   /** The name typed; null while the suggestion is used. */
   const [typedName, setTypedName] = useState<string | null>(null);
@@ -73,7 +79,7 @@ function NewBatchForm({ batches }: { batches: Batch[] }) {
   const [showingMade, setShowingMade] = useState(false);
 
   const taken = [...batches, ...made].map((b) => b.name);
-  const suggestion = program && standard ? suggestBatchName(`${PROGRAM_INFO[program].label} ${standard}`, taken) : '';
+  const suggestion = program && standard ? suggestBatchName(`${PROGRAM_INFO[program].label} ${CLASS_WORDS[standard]}`, taken) : '';
   const name = typedName ?? suggestion;
   const problem = program ? subjectProblem(program, subjects) : null;
   const last = made[made.length - 1];
@@ -91,7 +97,7 @@ function NewBatchForm({ batches }: { batches: Batch[] }) {
 
   const create = async () => {
     if (!program) return setError('Choose the program.');
-    if (!standard) return setError('Choose the class: 11th or 12th.');
+    if (!standard) return setError('Choose the class: 11th, 12th or both.');
     if (!name.trim()) return setError('Enter a batch name.');
     if (problem) return setError(problem);
     setSaving(true);
@@ -178,10 +184,33 @@ function NewBatchForm({ batches }: { batches: Batch[] }) {
     >
       <View style={styles.group}>
         <Muted>Fields marked * are required.</Muted>
-        <Chips label="Program *" choices={OFFERED_PROGRAMS} selected={program} onChange={pickProgram} labels={PROGRAM_LABELS} />
+        {/* Each choice is a dropdown list: one program, one class and one year per batch. */}
+        <DropdownSelect
+          label="Program"
+          required
+          options={OFFERED_PROGRAMS.map((p) => PROGRAM_LABELS[p])}
+          selected={program ? PROGRAM_LABELS[program] : ''}
+          placeholder="Select program"
+          onSelect={(label) => { const next = valueOf(OFFERED_PROGRAMS, PROGRAM_LABELS, label); if (next) pickProgram(next); }}
+        />
         {program ? <Muted>{bankNote(program)}</Muted> : null}
-        <Chips label="Class *" choices={SCHOOL_STANDARDS} selected={standard} onChange={setStandard} />
-        <Chips label="Academic year" choices={years} selected={academicYear} onChange={setAcademicYear} labels={yearLabels(years)} />
+        <DropdownSelect
+          label="Class"
+          required
+          options={BATCH_CLASSES.map((c) => CLASS_LABELS[c])}
+          selected={standard ? CLASS_LABELS[standard] : ''}
+          placeholder="Select class"
+          onSelect={(label) => { const next = valueOf(BATCH_CLASSES, CLASS_LABELS, label); if (next) { setStandard(next); setError(null); } }}
+        />
+        {standard === BOTH ? <Muted>One batch for students of both classes: the 11th and 12th syllabus are both taught, and tests can use questions from either.</Muted> : null}
+        <DropdownSelect
+          label="Academic year"
+          required
+          options={years.map((y) => yearLabels(years)[y])}
+          selected={yearLabels(years)[academicYear] ?? ''}
+          placeholder="Select academic year"
+          onSelect={(label) => { const next = valueOf(years, yearLabels(years), label); if (next) setAcademicYear(next); }}
+        />
         <Field
           label="Batch name *"
           value={name}
@@ -193,7 +222,17 @@ function NewBatchForm({ batches }: { batches: Batch[] }) {
         {typedName !== null && suggestion && typedName !== suggestion ? <TextLink label={`Use “${suggestion}”`} onPress={() => setTypedName(null)} /> : null}
         {program ? (
           <>
-            <MultiChips label={`Select Subjects * · ${subjects.length} selected`} choices={PROGRAM_INFO[program].allowed} selected={subjects} onChange={setSubjects} />
+            <MultiSelectDropdown
+              label="Subjects *"
+              options={[...PROGRAM_INFO[program].allowed]}
+              selected={subjects}
+              placeholder="Select subjects"
+              selectedLabel={(n) => `${n} subject${n === 1 ? '' : 's'} selected`}
+              applyOnDone
+              showSelectedChips
+              // Kept in the program's own order, whatever order they were ticked in.
+              onSelect={(picked) => setSubjects(PROGRAM_INFO[program].allowed.filter((s) => picked.includes(s)))}
+            />
             <SubjectHint program={program} problem={problem} />
           </>
         ) : (

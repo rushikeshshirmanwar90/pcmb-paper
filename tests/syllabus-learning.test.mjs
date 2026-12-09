@@ -308,6 +308,8 @@ describe('the Syllabus roadmap', () => {
       '@/services/school-api': { dayLabel: iso => `on ${iso}` },
       '@/services/student-api': { ...levels, studentApi: { roadmap: () => data, overview: () => ({ batch: null, recent: [] }) } },
       '@/design/type': { face: {} },
+      '@/design/owl-tips': { owlTips: () => [] },
+      '@/design/owl-tokens': { OwlMood: { syllabus: 'syllabus' } },
       '@/design/tokens': { Neo: { border: { width: 2 }, hit: 44 } },
     });
     return { nodes: flatten({ type: screen.StudentRoadmapScreen, props: {} }), pushed, data };

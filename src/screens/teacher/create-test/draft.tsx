@@ -30,6 +30,10 @@ export interface TestDraft {
   minutes: string;
   correct: string;
   wrong: string;
+  /** The test this draft retakes, once its questions and batches have been filled in. */
+  retakeOf?: string;
+  /** The PDF this draft was created from (pre-filled from a saved PDF's questions). */
+  fromPdfId?: string;
 }
 
 /** A fresh draft; `batchIds` pre-picks batches (e.g. Set a test from a batch's page). */
@@ -54,8 +58,8 @@ interface Ctx {
 
 const DraftContext = createContext<Ctx | null>(null);
 
-export function CreateTestProvider({ children, initialBatchIds = [] }: PropsWithChildren<{ initialBatchIds?: string[] }>) {
-  const [initial] = useState(() => newDraft(initialBatchIds));
+export function CreateTestProvider({ children, initialBatchIds = [], initialDraft }: PropsWithChildren<{ initialBatchIds?: string[]; initialDraft?: Partial<TestDraft> }>) {
+  const [initial] = useState(() => ({ ...newDraft(initialBatchIds), ...initialDraft }));
   const [draft, setDraft] = useState<TestDraft>(initial);
   const [saved, setSaved] = useState(false);
   const value = useMemo<Ctx>(() => {
@@ -69,7 +73,10 @@ export function CreateTestProvider({ children, initialBatchIds = [] }: PropsWith
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 
-const LeaveContext = createContext<() => void>(() => {});
+const LeaveContext = createContext<{ leave: () => void; skipGuard: (action: () => void) => void }>({
+  leave: () => {},
+  skipGuard: (action) => action(),
+});
 
 /**
  * Guards leaving the whole Create Test flow (Back on page 1, Close on page 2,
@@ -89,11 +96,22 @@ export function CreateTestLeaveGuard({ children }: PropsWithChildren) {
     })
   );
   const leave = useCallback(() => navigation.goBack(), [navigation]);
-  return <LeaveContext.Provider value={leave}>{children}</LeaveContext.Provider>;
+  // skipGuard: disables the guard then runs action — used when the PDF is done and we
+  // want to dismiss without the "Discard?" prompt.
+  const skipGuard = useCallback((action: () => void) => {
+    setDiscarded(true);
+    // Let the state update flush before navigating so usePreventRemove sees discarded=true.
+    setTimeout(action, 0);
+  }, []);
+  const value = useMemo(() => ({ leave, skipGuard }), [leave, skipGuard]);
+  return <LeaveContext.Provider value={value}>{children}</LeaveContext.Provider>;
 }
 
 /** Leaves the Create Test flow (asking first when something was entered). */
-export const useLeaveCreateTest = () => useContext(LeaveContext);
+export const useLeaveCreateTest = () => useContext(LeaveContext).leave;
+
+/** Bypasses the leave guard and runs an action — use when navigation is intentional (e.g. PDF done). */
+export const useSkipLeaveGuard = () => useContext(LeaveContext).skipGuard;
 
 export function useTestDraft(): Ctx {
   const ctx = useContext(DraftContext);

@@ -20,7 +20,10 @@ export interface Batch {
   program: Program;
   /** The older field the server keeps beside the program. */
   track: Track;
+  /** null when the batch is for both classes, or (older batches) has none set. */
   standard: SchoolStandard | null;
+  /** True for a batch taught both 11th and 12th (then `standard` is null). Older servers don't send it. */
+  bothStandards?: boolean;
   /** e.g. "2026-2027"; null for batches made before academic years. */
   academicYear: string | null;
   subjects: SchoolSubject[];
@@ -122,7 +125,8 @@ export interface Weightage {
 export type BatchInput = Partial<{
   name: string;
   program: Program;
-  standard: SchoolStandard | null;
+  /** 'both' for a batch taught both 11th and 12th. */
+  standard: SchoolStandard | 'both' | null;
   academicYear: string;
   subjects: SchoolSubject[];
   venue: string;

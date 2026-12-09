@@ -418,22 +418,28 @@ export const studentApi = {
   start: (id: string) => api<{ attempt: Attempt; questions: TestQuestion[] }>(`/tests/${id}/start`, { method: 'POST', body: { visibility: true, answerVersions: true } }),
   saveAnswers: (id: string, answers: AnswerUpdate[], resumeVersion = 0) =>
     api<{ saved: number; answers: SavedAnswer[] }>(`/tests/${id}/answers`, { method: 'PUT', body: { answers, resumeVersion } }),
-  /** The response's `engagement` field (participation XP) goes to the progress store; the runner never sees it. */
+  /**
+   * The response's `engagement` field (participation XP) goes to the progress store, tagged
+   * "test:<id>"; the runner never sees it. The result screen's XP card reads it from the store.
+   */
   submit: (id: string, answers: AnswerUpdate[], resumeVersion = 0) =>
     withEngagement(
-      api<{ attempt: Attempt; questions: TestQuestion[]; engagement?: EngagementField | null }>(`/tests/${id}/submit`, { method: 'POST', body: { answers, resumeVersion } })
+      api<{ attempt: Attempt; questions: TestQuestion[]; engagement?: EngagementField | null }>(`/tests/${id}/submit`, { method: 'POST', body: { answers, resumeVersion } }),
+      `test:${id}`
     ),
 
   /** The app came back after `awayMs` out of the foreground. The server records it and ends the attempt if that was too long. */
   reportAway: (id: string, awayMs: number, answers: { index: number; selected: string | null }[], resumeVersion = 0) =>
     api<{ attempt: Attempt; questions: TestQuestion[] }>(`/tests/${id}/events`, { method: 'POST', body: { type: 'away', awayMs, answers, resumeVersion } }),
 
+  /** The answer's XP goes to the progress store, tagged "pyq:<id>" (topic practice adds up its session's XP from it). */
   answerPyq: (questionId: string, selected: string) =>
     withEngagement(
       api<PyqAnswerResult>('/pyq/answer', {
         method: 'POST',
         body: { questionId, selected },
-      })
+      }),
+      `pyq:${questionId}`
     ),
 
   /** Topic practice: the subject's syllabus with question counts, coverage and the student's progress. */
@@ -451,8 +457,9 @@ export const studentApi = {
   startAssessment: (id: string) => api<AssessmentDetail>(`/self-assessments/${id}/start`, { method: 'POST' }),
   saveAssessmentAnswers: (id: string, answers: { index: number; selected: string | null }[]) =>
     api<{ saved: number }>(`/self-assessments/${id}/answers`, { method: 'PUT', body: { answers } }),
+  /** The submit's XP goes to the progress store, tagged "assessment:<id>"; the result screen's XP card reads it there. */
   submitAssessment: (id: string, answers: { index: number; selected: string | null }[]) =>
-    withEngagement(api<AssessmentDetail & { engagement?: EngagementField | null }>(`/self-assessments/${id}/submit`, { method: 'POST', body: { answers } })),
+    withEngagement(api<AssessmentDetail & { engagement?: EngagementField | null }>(`/self-assessments/${id}/submit`, { method: 'POST', body: { answers } }), `assessment:${id}`),
   deleteAssessment: (id: string) => api<{ ok: true }>(`/self-assessments/${id}`, { method: 'DELETE' }),
 };
 

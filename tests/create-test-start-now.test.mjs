@@ -18,13 +18,13 @@ function flow(startMode = 'now') {
   };
   const draft = { title: 'Keep my title', requestId: 'request', batchIds: ['b'], selections: [{ subject: 'Physics', target: 1, questions: [{}] }], questions: [{}], audienceMode: 'selected', studentIds: ['s'], excludedStudentIds: [], startMode, date: new Date(Date.now() + 86400000), start: '10:00', end: '13:00', minutes: '60', correct: '4', wrong: '0' };
   const calls = [];
-  const kit = Object.fromEntries(['Button', 'Card', 'DetailRow', 'ErrorView', 'Field', 'Icon', 'LoadingView', 'Muted', 'Notice', 'SectionTitle', 'Segmented'].map(n => [n, n]));
+  const kit = Object.fromEntries(['Button', 'Card', 'DetailRow', 'ErrorText', 'ErrorView', 'Field', 'Icon', 'LoadingView', 'Muted', 'Notice', 'SectionTitle', 'Segmented', 'SkeletonCards'].map(n => [n, n]));
   kit.usePalette = () => ({});
   let loads = 0;
   kit.useLoad = () => ({ data: ++loads % 2 ? [{ id: 'b', name: 'Batch', program: 'JEE', standard: '12th', subjects: ['Physics'], questionBank: 'JEE' }] : { students: [{ id: 's', name: 'Student' }] } });
   const deps = {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
-    'react-native': { StyleSheet: { create: s => s }, Text: 'Text', View: 'View' },
+    'react-native': { ActivityIndicator: 'ActivityIndicator', StyleSheet: { create: s => s, hairlineWidth: 1 }, Text: 'Text', View: 'View' },
     'expo-router': { useRouter: () => ({ back() {} }) },
     '@/components/kit': kit,
     '@/hooks/use-cache-keys': { useCacheKeys: () => ({ bankOptions: (k) => `bank-options:${k}`, testBatches: 'test-batches' }) },
@@ -37,7 +37,13 @@ function flow(startMode = 'now') {
     '@/screens/teacher/test-schedule': schedule,
     '@/screens/tuition/time-field': { TimeField: 'TimeField' },
     '@/screens/teacher/question-selection/model': { selectionProblem: () => null },
-    '@/services/school-api': { schoolApi: { createTest: async payload => { calls.push(JSON.parse(JSON.stringify(payload))); return { id: 'new' }; } } },
+    '@/services/school-api': { dateTimeLabel: iso => iso, schoolApi: { createTest: async payload => { calls.push(JSON.parse(JSON.stringify(payload))); return { id: 'new' }; } } },
+    // The question paper made after saving: not what these tests are about.
+    '@/screens/teacher/make-pdf/exam-settings': { dayKey: () => '2000-01-01' },
+    '@/screens/teacher/make-pdf/pdf-subjects': { deriveSubjects: () => [], subjectHeader: () => '' },
+    '@/services/question-pdf': { createPdfsFor: async () => [], PdfRequestError: class extends Error {} },
+    '@/shared/paper-style': { DEFAULT_PAPER_STYLE: {} },
+    '@/services/pdf-library': { openPdf() {}, pdfContentLabel: () => '', printPdf() {}, sharePdf() {} },
   };
   const exports = {};
   const code = ts.transpileModule(read('src/screens/teacher/create-test/setup-screen.tsx'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -73,8 +79,10 @@ test('switching preserves the schedule, questions, title and audience; now ignor
   assert.equal(payload.startNow, true);
   assert.equal('opensAt' in payload, false);
   assert.ok(Date.parse(payload.closesAt) >= before + 120 * 60000);
-  assert.deepEqual(payload.studentIds, ['s']);
-  assert.equal(payload.audienceMode, 'selected');
+  // Every new test is open to all students of its batches, whatever an older draft held.
+  assert.equal(payload.audienceMode, 'all');
+  assert.deepEqual(payload.excludedStudentIds, []);
+  assert.equal('studentIds' in payload, false);
 });
 
 test('restored later and legacy drafts retain local timezone scheduling and reject past times', async () => {
@@ -88,6 +96,8 @@ test('restored later and legacy drafts retain local timezone scheduling and reje
     assert.equal(f.calls[0].startNow, false);
     assert.equal(f.calls[0].opensAt, schedule.withTime(f.draft.date, f.draft.start).toISOString());
     assert.equal(f.calls[0].closesAt, schedule.withTime(f.draft.date, f.draft.end).toISOString());
+    // A schedule has no separate time limit: students get the time from opening to closing (10:00 to 13:00).
+    assert.equal(f.calls[0].durationMinutes, 180);
   }
   const f = flow('later');
   f.draft.date = new Date(2000, 0, 1);

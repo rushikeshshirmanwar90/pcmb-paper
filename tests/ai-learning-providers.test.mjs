@@ -38,7 +38,7 @@ function harness({ demo = false, segment = 'index', status = 'ready', user = { i
     '@/constants/theme': { getPalette: () => ({}) },
     '@/components/states': { ToastProvider: tag('ToastProvider') },
     '@/design/fonts': { useAppFonts: () => true },
-    '@/design/scope': { DesignProvider: tag('DesignProvider'), designForRole: role => role },
+    '@/design/scope': { DesignProvider: tag('DesignProvider'), designForRole: role => role, plainForRole: role => role !== 'student' },
     '@/engagement/engagement-provider': { EngagementProvider: tag('EngagementProvider') },
     '@/hooks/use-tab-bar-height': { useTabBarHeight: () => 0 },
     '@/components/animated-icon': { AnimatedSplashOverlay: () => null },

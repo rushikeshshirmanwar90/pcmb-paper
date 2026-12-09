@@ -14,9 +14,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Text } from '@/components/app-text';
-import { usePalette } from '@/components/kit';
-import { hardShadow, Neo } from '@/design/tokens';
+import { useAccent, usePalette } from '@/components/kit';
 import { face } from '@/design/type';
+import { edgeShadow, shape } from '@/design/student-shape';
 
 // Full screens for the waits students sit through: making a practice test
 // and submitting one. Each has its own picture and a few lines on what is
@@ -86,6 +86,7 @@ export function SubmittingAnswers({ answered, total }: { answered: number; total
 /** Three question cards; the front one is dealt off to the side and a new one settles in, over and over. */
 function CardDeck() {
   const palette = usePalette();
+  const accent = useAccent();
   const reduce = useReducedMotion();
   const deal = useSharedValue(0);
 
@@ -113,7 +114,7 @@ function CardDeck() {
   const picked = useAnimatedStyle(() => ({ opacity: deal.value >= 2 || deal.value === 0 ? 1 : 1 - deal.value }));
 
   const card = (style: object, children?: React.ReactNode) => (
-    <View style={[styles.card, { borderColor: palette.ink, backgroundColor: palette.card }, hardShadow(Neo.shadow.md, palette.ink), style]}>{children}</View>
+    <View style={[styles.card, { borderColor: palette.border, backgroundColor: palette.card }, edgeShadow('md', palette.ink), style]}>{children}</View>
   );
 
   return (
@@ -124,8 +125,8 @@ function CardDeck() {
         {card({}, (
           <>
             <View style={styles.qRow}>
-              <View style={[styles.qBadge, { borderColor: palette.ink, backgroundColor: palette.primary }]}>
-                <Text style={[styles.qText, { color: palette.ink }]}>Q</Text>
+              <View style={[styles.qBadge, { borderColor: palette.border, backgroundColor: accent.fill }]}>
+                <Text style={[styles.qText, { color: accent.on }]}>Q</Text>
               </View>
               <View style={styles.flex}>
                 <View style={[styles.bar, { backgroundColor: palette.ink, width: '92%' }]} />
@@ -133,11 +134,11 @@ function CardDeck() {
               </View>
             </View>
             {[0, 1, 2, 3].map((i) => (
-              <View key={i} style={[styles.option, { borderColor: palette.ink }]}>
+              <View key={i} style={[styles.option, { borderColor: palette.border }]}>
                 {i === 2 ? (
-                  <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: palette.primary, borderRadius: Neo.radius.xs }, picked]} />
+                  <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: accent.fill, borderRadius: shape.radius.xs }, picked]} />
                 ) : null}
-                <View style={[styles.optionDot, { borderColor: palette.ink }]} />
+                <View style={[styles.optionDot, { borderColor: palette.border }]} />
                 <View style={[styles.bar, styles.optionBar, { backgroundColor: palette.ink, width: `${[58, 44, 66, 38][i]}%` }]} />
               </View>
             ))}
@@ -154,6 +155,7 @@ function CardDeck() {
  */
 function AnswerSheet() {
   const palette = usePalette();
+  const accent = useAccent();
   const reduce = useReducedMotion();
   // 0 → 4: the four rows get their ticks; 4 → 5: the stamp; then a short rest and back to 0.
   const p = useSharedValue(reduce ? 5 : 0);
@@ -183,8 +185,8 @@ function AnswerSheet() {
 
   return (
     <View style={styles.deck} accessible={false} importantForAccessibility="no-hide-descendants">
-      <View style={[styles.card, styles.sheet, { borderColor: palette.ink, backgroundColor: palette.primarySoft, transform: [{ rotate: '-6deg' }, { translateX: -10 }] }]} />
-      <View style={[styles.card, styles.sheet, { borderColor: palette.ink, backgroundColor: palette.card }, hardShadow(Neo.shadow.md, palette.ink)]}>
+      <View style={[styles.card, styles.sheet, { borderColor: palette.border, backgroundColor: palette.primarySoft, transform: [{ rotate: '-6deg' }, { translateX: -10 }] }]} />
+      <View style={[styles.card, styles.sheet, { borderColor: palette.border, backgroundColor: palette.card }, edgeShadow('md', palette.ink)]}>
         <View style={styles.sheetHead}>
           <View style={[styles.bar, { backgroundColor: palette.ink, width: '46%' }]} />
           <View style={[styles.bar, { backgroundColor: palette.ink, width: '24%', opacity: 0.5 }]} />
@@ -193,11 +195,11 @@ function AnswerSheet() {
           <SheetRow key={i} row={i} p={p} filled={[1, 3, 0, 2][i]} />
         ))}
         <Animated.View style={[styles.pen, pen]}>
-          <View style={[styles.penBody, { backgroundColor: palette.primary, borderColor: palette.ink }]} />
-          <View style={[styles.penTip, { borderTopColor: palette.ink }]} />
+          <View style={[styles.penBody, { backgroundColor: accent.fill, borderColor: palette.border }]} />
+          <View style={[styles.penTip, { borderTopColor: palette.border }]} />
         </Animated.View>
-        <Animated.View style={[styles.stamp, { borderColor: palette.ink, backgroundColor: palette.primary }, hardShadow(Neo.shadow.sm, palette.ink), stamp]}>
-          <Text style={[styles.stampText, { color: palette.ink }]}>✓</Text>
+        <Animated.View style={[styles.stamp, { borderColor: palette.border, backgroundColor: accent.fill }, edgeShadow('sm', palette.ink), stamp]}>
+          <Text style={[styles.stampText, { color: accent.on }]}>✓</Text>
         </Animated.View>
       </View>
     </View>
@@ -209,6 +211,7 @@ const ROW_STEP = 34;
 /** One question on the sheet: four answer bubbles (one filled) and the tick it gets when marked. */
 function SheetRow({ row, p, filled }: { row: number; p: SharedValue<number>; filled: number }) {
   const palette = usePalette();
+  const accent = useAccent();
   const tick = useAnimatedStyle(() => {
     const k = Math.min(1, Math.max(0, (p.value - row) * 2));
     return { opacity: k, transform: [{ scale: 0.4 + k * 0.6 }] };
@@ -217,10 +220,10 @@ function SheetRow({ row, p, filled }: { row: number; p: SharedValue<number>; fil
     <View style={styles.sheetRow}>
       <Text style={[styles.rowNum, { color: palette.ink }]}>{row + 1}</Text>
       {[0, 1, 2, 3].map((b) => (
-        <View key={b} style={[styles.bubble, { borderColor: palette.ink, backgroundColor: b === filled ? palette.ink : 'transparent' }]} />
+        <View key={b} style={[styles.bubble, { borderColor: palette.border, backgroundColor: b === filled ? palette.ink : 'transparent' }]} />
       ))}
-      <Animated.View style={[styles.tick, { backgroundColor: palette.primary, borderColor: palette.ink }, tick]}>
-        <Text style={[styles.tickText, { color: palette.ink }]}>✓</Text>
+      <Animated.View style={[styles.tick, { backgroundColor: accent.fill, borderColor: palette.border }, tick]}>
+        <Text style={[styles.tickText, { color: accent.on }]}>✓</Text>
       </Animated.View>
     </View>
   );
@@ -261,17 +264,17 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: CARD_W,
     height: CARD_H,
-    borderWidth: Neo.border.width,
-    borderRadius: Neo.radius.md,
+    borderWidth: shape.border,
+    borderRadius: shape.radius.md,
     padding: 14,
     gap: 9,
   },
   qRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
-  qBadge: { width: 28, height: 28, borderRadius: 14, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
+  qBadge: { width: 28, height: 28, borderRadius: 14, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
   qText: { fontSize: 13, fontFamily: face.heavy },
   bar: { height: 6, borderRadius: 3 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 26, paddingHorizontal: 8, borderWidth: Neo.border.width, borderRadius: Neo.radius.xs, overflow: 'hidden' },
-  optionDot: { width: 10, height: 10, borderRadius: 5, borderWidth: Neo.border.width },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 26, paddingHorizontal: 8, borderWidth: shape.border, borderRadius: shape.radius.xs, overflow: 'hidden' },
+  optionDot: { width: 10, height: 10, borderRadius: 5, borderWidth: shape.border },
   optionBar: { height: 5, opacity: 0.55 },
   copy: { alignItems: 'center', gap: 14, maxWidth: 340 },
   title: { fontSize: 22, lineHeight: 28, fontFamily: face.heavy, textAlign: 'center' },
@@ -285,13 +288,13 @@ const styles = StyleSheet.create({
   sheetHead: { gap: 6, marginBottom: 4 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 24 },
   rowNum: { width: 12, fontSize: 12, fontFamily: face.heavy },
-  bubble: { width: 16, height: 16, borderRadius: 8, borderWidth: Neo.border.width },
-  tick: { marginLeft: 'auto', width: 22, height: 22, borderRadius: 11, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
+  bubble: { width: 16, height: 16, borderRadius: 8, borderWidth: shape.border },
+  tick: { marginLeft: 'auto', width: 22, height: 22, borderRadius: 11, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
   tickText: { fontSize: 12, lineHeight: 14, fontFamily: face.heavy },
   // Placed so the tip, after the tilt, lands just left of row 1's tick.
   pen: { position: 'absolute', right: 40, top: 10, alignItems: 'center' },
-  penBody: { width: 10, height: 44, borderWidth: Neo.border.width, borderRadius: 3 },
+  penBody: { width: 10, height: 44, borderWidth: shape.border, borderRadius: 3 },
   penTip: { width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderTopWidth: 9, borderLeftColor: 'transparent', borderRightColor: 'transparent', marginTop: -1 },
-  stamp: { position: 'absolute', right: -18, bottom: -18, width: 58, height: 58, borderRadius: 29, borderWidth: Neo.border.width, alignItems: 'center', justifyContent: 'center' },
+  stamp: { position: 'absolute', right: -18, bottom: -18, width: 58, height: 58, borderRadius: 29, borderWidth: shape.border, alignItems: 'center', justifyContent: 'center' },
   stampText: { fontSize: 26, lineHeight: 30, fontFamily: face.heavy },
 });

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
 import { usePalette } from '@/components/kit';
 import { NeoSubjectChips } from '@/design/neo-kit';
+import { OwlSubjectChips } from '@/design/owl-kit';
 import { useDesign } from '@/design/scope';
 import { chipsFor, subjectsLabel, subjectsOf } from '@/shared/subjects';
 
@@ -12,7 +13,8 @@ import { chipsFor, subjectsLabel, subjectsOf } from '@/shared/subjects';
  * ("Physics, Chemistry") or a list. Read out as one label.
  */
 export function SubjectChips(props: { subjects: string | string[] | null | undefined; max?: number }) {
-  return useDesign() === 'neo' ? <NeoSubjectChips {...props} /> : <ClassicSubjectChips {...props} />;
+  const design = useDesign();
+  return design === 'owl' ? <OwlSubjectChips {...props} /> : design === 'neo' ? <NeoSubjectChips {...props} /> : <ClassicSubjectChips {...props} />;
 }
 
 function ClassicSubjectChips({ subjects, max = 3 }: { subjects: string | string[] | null | undefined; max?: number }) {

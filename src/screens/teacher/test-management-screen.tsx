@@ -7,9 +7,9 @@ import { confirmAction } from '@/components/account-section';
 import { StackScreen, useGoBack } from '@/components/stack-screen';
 import { useSignedInUser } from '@/context/auth-context';
 import { bumpDataVersion, useDataVersion } from '@/context/data-version';
-import { useCacheKeys } from '@/hooks/use-cache-keys';
 import { AddTestStudents } from '@/screens/teacher/add-test-students';
 import { TestWizard } from '@/screens/teacher/teacher-tests';
+import { useTestRoomBatches } from '@/screens/teacher/test-room-batches';
 import { TestLiveManagement } from '@/screens/teacher/test-live-management';
 import { TestCompletedResults } from '@/screens/teacher/test-completed-results';
 import { useLiveMonitor } from '@/screens/teacher/test-monitor-section';
@@ -29,11 +29,11 @@ function TeacherTestPage({ testId }: { testId: string }) {
   const goBack = useGoBack();
   const focused = useIsFocused();
   const version = useDataVersion();
-  const keys = useCacheKeys();
   // Not cached: the status and controls must come from the server every time the page opens.
   const { data, error, loading, refreshing, refresh, reload } = useLoad(() => schoolApi.test(testId), [testId, version]);
   // Only for Edit test's batch list; usually already loaded by the tabs.
-  const overview = useLoad(() => schoolApi.teacherOverview(), [keys.teacherOverview], { enabled: !!data?.canEdit, cacheKey: keys.teacherOverview });
+  // Only for Edit test's batch list: the teacher's overview, or the tuition's batches.
+  const overview = useTestRoomBatches({ enabled: !!data?.canEdit });
   const test = data?.test;
   const monitor = useLiveMonitor(testId, !focused || !test ? 'off' : test.status === 'closed' ? 'off' : test.status === 'open' ? 'poll' : 'once', reload);
   const [group, setGroup] = useState<ParticipationGroup>('taking');
@@ -129,7 +129,7 @@ function TeacherTestPage({ testId }: { testId: string }) {
     </StackScreen>
     {studentDetail && !closed ? data?.canEdit ? <AttemptControls testId={testId} row={studentDetail} onClose={() => setStudentDetail(null)} onChanged={message => { setFeedback(message); changed(); }} /> : <DetailSheet visible title={studentDetail.student.name} onClose={() => setStudentDetail(null)}><Badge label={participationLabel(studentDetail)} /><Muted>{rowLines(studentDetail).filter(Boolean).join(" | ")}</Muted></DetailSheet> : null}
     {addOpen && !closed && test ? <AddTestStudents test={test} monitor={monitor.data} onClose={() => setAddOpen(false)} onChanged={added => { if (added) setFeedback(`Allowed ${added} student${added === 1 ? '' : 's'} to take this test.`); changed(); }} /> : null}
-    {editing && data && overview.data ? <TestWizard edit={{ test: data.test, questions: data.questions }} batches={overview.data.batches} onClose={() => setEditing(false)} onView={() => { setEditing(false); changed(); }} onManage={() => { setEditing(false); changed(); }} /> : null}
+    {editing && data && overview.data ? <TestWizard edit={{ test: data.test, questions: data.questions }} batches={overview.data} onClose={() => setEditing(false)} onView={() => { setEditing(false); changed(); }} onManage={() => { setEditing(false); changed(); }} /> : null}
   </>;
 }
 

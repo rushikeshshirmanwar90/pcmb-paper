@@ -8,7 +8,8 @@ import ts from 'typescript';
 import * as topic from '../src/screens/student/topic-practice.ts';
 import * as session from '../src/screens/student/practice-session.ts';
 import { readPracticeDrafts } from '../src/screens/student/practice-drafts.ts';
-function harness() {
+import * as xpPlan from '../src/engagement/xp-plan.ts';
+function harness({ owl = false } = {}) {
   let cursor = 0;
   const hooks = [], calls = [], waiting = [];
   const React = {
@@ -20,7 +21,8 @@ function harness() {
   const questions = ['a', 'b'].map((x, index) => ({ _id: x.repeat(24), questionText: `Question ${index}`, answerType: 'MCQ', standard: '11th', chapter: 'Motion', topic: 'Vectors' }));
   const kit = Object.fromEntries(['Badge', 'Button', 'Card', 'DetailSheet', 'EmptyView', 'ErrorText', 'ErrorView', 'Icon', 'LoadingView', 'Muted', 'Notice', 'ProgressBar', 'SectionTitle', 'Segmented'].map(x => [x, x]));
   const deps = {
-    react: React, 'react-native': { Pressable: 'Pressable', View: 'View', StyleSheet: { create: x => x }, AccessibilityInfo: {} },
+    react: React, 'react-native': { Pressable: 'Pressable', View: 'View', StyleSheet: { create: x => x }, AccessibilityInfo: {}, Platform: { OS: 'ios' } },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     '@/components/app-text': { Text: 'Text' }, '@/components/stack-screen': { PageFrame: 'PageFrame' },
     '@/design/haptics': { haptic: { select() {}, success() {}, error() {} } },
     '@/design/motion': { Rise: 'Rise', StepSlide: 'StepSlide', useStepDirection: () => 1 }, 'react-native-reanimated': { useReducedMotion: () => true },
@@ -32,6 +34,16 @@ function harness() {
     '@react-native-async-storage/async-storage': { getItem: async () => null, setItem: async () => {} },
     '@/context/auth-context': { useAuth: () => ({ user: { id: 'synthetic', tuition: { id: 'qa' }, program: 'JEE' } }) },
     './practice-drafts': { readPracticeDrafts },
+    '@/design/student-shape': { shape: { link: 'underline', radius: { full: 999 }, border: 1, divider: 1 } },
+    '@/design/owl-tips': { owlTips: () => [] }, '@/design/owl-tokens': { OwlMood: { practice: 'practice' } },
+    '@/design/look': { useLook: () => ({ owl }) }, '@/design/owl-kit': { OwlChip: 'OwlChip', OwlIconButton: 'OwlIconButton' },
+    '@/design/owl-motion': { StillOwls: 'StillOwls' },
+    '@/design/owl-exam': {
+      ...Object.fromEntries(['QuestionBottomBar', 'QuestionChips', 'QuestionPage', 'QuestionPageTurn', 'QuestionTopBar'].map(x => [x, x])),
+      useQuestionTurn: () => ({ turning: { current: false }, animates: false, begin() {}, turn: null }),
+    },
+    '@/engagement/engagement-store': { engagementStore: { get: () => ({ lastAward: null }) } }, '@/engagement/xp-plan': xpPlan,
+    '@/screens/student/xp-card': { XpCard: 'XpCard', XpCelebration: 'XpCelebration' },
   };
   const { outputText } = ts.transpileModule(readFileSync(new URL('../src/screens/student/topic-practice-sheet.tsx', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true } });
   const exports = {};
@@ -85,4 +97,33 @@ test('failed persistence never reveals a verdict and keeps the answer available 
   button(h.render(), 'Check Answer').props.onPress(); assert.equal(h.calls.length, 2);
   h.waiting[1].reject(new Error('Offline')); await new Promise(setImmediate);
   assert.equal(question(h.render()).props.reveal, false);
+});
+// The owl look (the student look) has its own top and bottom bars: the same submission boundaries hold there.
+const bar = nodes => nodes.find(n => n.type === 'QuestionBottomBar').props;
+test('owl look: Submit sends once, nothing moves while the answer saves, and a failed save never reveals a verdict', async () => {
+  const h = harness({ owl: true });
+  question(h.render()).props.onSelect('A');
+  bar(h.render()).quiet.find(x => x && x.label === 'Skip').onPress();
+  assert.equal(question(h.render()).props.question._id, h.questions[1]._id);
+  question(h.render()).props.onSelect('B');
+  question(h.render()).props.onSelect('B');
+  assert.equal(question(h.render()).props.allowClearSelection, false);
+  const submit = bar(h.render()).next;
+  assert.equal(submit.label, 'Submit answer');
+  submit.onPress(); submit.onPress();
+  assert.deepEqual(h.calls, [{ id: h.questions[1]._id, selected: 'B' }]);
+  const saving = h.render();
+  assert.equal(question(saving).props.onSelect, undefined);
+  assert.equal(bar(saving).prev.disabled, true);
+  bar(saving).prev.onPress();
+  const end = bar(saving).quiet.find(x => x && x.label === 'End');
+  assert.equal(end.disabled, true);
+  end.onPress();
+  assert.equal(question(h.render()).props.question._id, h.questions[1]._id, 'still on the question being saved');
+  h.waiting[0].resolve({ saved: false }); await new Promise(setImmediate);
+  assert.equal(question(h.render()).props.reveal, false);
+  assert.equal(question(h.render()).props.selected, 'B');
+  assert(bar(h.render()).top.props.message.includes("wasn't saved"));
+  bar(h.render()).prev.onPress();
+  assert.equal(question(h.render()).props.selected, 'A', 'the skipped draft is kept');
 });

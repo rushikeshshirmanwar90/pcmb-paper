@@ -13,12 +13,13 @@ export const engagementApi = {
 /**
  * Passes a learning response's `engagement` field to the store, then returns the
  * response unchanged. Never throws: progress must never break answering or submitting.
+ * `source` tags the award (e.g. "test:<id>") for the screen that shows it.
  */
-export function withEngagement<T extends { engagement?: EngagementField | null }>(request: Promise<T>): Promise<T> {
+export function withEngagement<T extends { engagement?: EngagementField | null }>(request: Promise<T>, source: string | null = null): Promise<T> {
   const owner = engagementStore.get().owner;
   return request.then((res) => {
     try {
-      engagementStore.publish(res?.engagement, owner);
+      engagementStore.publish(res?.engagement, owner, source);
     } catch {
       // Progress is a bonus; the response still goes through.
     }

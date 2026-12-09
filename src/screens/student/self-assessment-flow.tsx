@@ -32,7 +32,7 @@ import {
   type AssessmentSummary,
 } from '@/services/student-api';
 import { face } from '@/design/type';
-import { Neo } from '@/design/tokens';
+import { shape } from '@/design/student-shape';
 
 export type FlowView =
   | { kind: 'home' }
@@ -231,7 +231,7 @@ function AssessmentRow({ a, last, onPress }: { a: AssessmentSummary; last: boole
       accessibilityRole="button"
       accessibilityLabel={`${a.title}, ${summaryLine(a)}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, !last && { borderBottomWidth: Neo.border.width, borderBottomColor: palette.border }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, !last && { borderBottomWidth: shape.divider, borderBottomColor: palette.border }, pressed && styles.pressed]}
     >
       <Icon name={icon} color={a.state === 'submitted' ? palette.primary : palette.warning} size={22} />
       <View style={styles.flex}>
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
 
   hero: { gap: 14, padding: 16 },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  heroTile: { width: 44, height: 44, borderRadius: Neo.radius.md, alignItems: 'center', justifyContent: 'center' },
+  heroTile: { width: 44, height: 44, borderRadius: shape.radius.md, alignItems: 'center', justifyContent: 'center' },
   heroTitle: { fontSize: 18, fontFamily: face.heavy },
   listCard: { paddingVertical: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 64 },
@@ -269,9 +269,9 @@ const styles = StyleSheet.create({
   stepTitle: { fontSize: 16, fontFamily: face.heavy },
   stepDetail: { flex: 1, fontSize: 13, lineHeight: 17, textAlign: 'right' },
 
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: Neo.border.width, borderRadius: Neo.radius.md, paddingHorizontal: 12, minHeight: 44 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: shape.border, borderRadius: shape.radius.md, paddingHorizontal: 12, minHeight: 44 },
   searchInput: { flex: 1, fontSize: 15, paddingVertical: 10 },
-  clear: { fontSize: 14, fontFamily: face.bold, textDecorationLine: 'underline' },
+  clear: { fontSize: 14, fontFamily: face.bold, textDecorationLine: shape.link },
   group: { gap: 6 },
   groupTitle: { fontSize: 12, fontFamily: face.bold, letterSpacing: 0.5 },
   pickRow: { flexDirection: 'row', alignItems: 'center' },

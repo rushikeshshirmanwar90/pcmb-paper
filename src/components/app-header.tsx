@@ -1,5 +1,6 @@
 import type React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { getPalette } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -32,8 +33,8 @@ export function AppHeader({ title, subtitle, onMenuPress, right }: AppHeaderProp
             />
           </Pressable>
         ) : (
-          <View style={[styles.brandMark, { backgroundColor: palette.primarySoft }]}>
-            <Text style={[styles.brandMarkText, { color: palette.primaryInk }]}>Q</Text>
+          <View style={styles.brandMark} accessibilityRole="image" accessibilityLabel="Quest">
+            <Image style={styles.brandMarkImage} source={require('@/assets/images/logo-mark.png')} contentFit="contain" />
           </View>
         )}
         <View style={styles.heading}>
@@ -66,10 +67,8 @@ const styles = StyleSheet.create({
     height: 42,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
-    backgroundColor: '#C6613F',
   },
-  brandMarkText: { fontSize: 20, fontWeight: '800' },
+  brandMarkImage: { width: 36, height: 42 },
   menuButton: {
     width: 42,
     height: 42,

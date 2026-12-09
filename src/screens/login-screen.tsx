@@ -3,10 +3,11 @@ import { StyleSheet, type TextInputInstance, View } from 'react-native';
 import { Text } from '@/components/app-text';
 import { Illustration } from '@/design/illustrations';
 import { useLook } from '@/design/look';
+import { OwlMascot } from '@/design/owl-motion';
+import { owlTips } from '@/design/owl-tips';
 import { Button, ErrorText, Field, Icon, PasswordField, usePalette } from '@/components/kit';
-import { SCHOOL_SUBJECTS } from '@/constants/school';
 import { useAuth } from '@/context/auth-context';
-import { AuthCard, AuthScreen, AuthTitle, Bubble, BubbleText, TextLink } from '@/screens/auth-ui';
+import { AuthCard, AuthScreen, AuthTitle, Bubble, TextLink } from '@/screens/auth-ui';
 import { ForgotPasswordScreen } from '@/screens/forgot-password-screen';
 import { RegisterScreen } from '@/screens/register-screen';
 
@@ -69,8 +70,7 @@ function LoginForm({
   };
 
   return (
-    <AuthScreen centered hero={<Illustration name="welcomeHero" />}>
-      {look.neo ? null : <SubjectMark />}
+    <AuthScreen centered hero={look.owl ? <OwlMascot name="hero" width={280} float tips={owlTips('login')} bubbleSide="right" /> : <Illustration name="welcomeHero" />}>
       <AuthTitle title="Log in" lead="Your tuition's tests, timetable and results." />
 
       <AuthCard>
@@ -121,7 +121,7 @@ function LoginForm({
       {/*
         How each role gets in the first time. Students and teachers: the tuition
         added them (log in above) or gave them a joining code (create an account).
-        Tuitions: only the PCMB team creates their login, so "Create account"
+        Tuitions: only the Quest team creates their login, so "Create account"
         would leave them stuck on "Join tuition".
       */}
       <View style={styles.firstTime}>
@@ -135,35 +135,20 @@ function LoginForm({
         <Button label="Create account" variant="secondary" onPress={onSignUp} disabled={submitting} style={styles.firstTimeButton} />
         <Text style={[styles.firstTimeText, styles.tuitionNote, { color: palette.mutedForeground }]}>
           <Text style={[styles.who, { color: palette.foreground }]}>Tuitions: </Text>
-          the PCMB team sets up your institute&apos;s login.
+          the Quest team sets up your institute&apos;s login.
         </Text>
       </View>
     </AuthScreen>
   );
 }
 
-/**
- * The app's mark: a row of answer bubbles, as on an OMR sheet, one for each
- * subject in the bank (Physics, Chemistry, Mathematics, Biology).
- */
-function SubjectMark() {
-  return (
-    <View accessible accessibilityRole="image" accessibilityLabel="PCMB Practice" style={styles.mark}>
-      {SCHOOL_SUBJECTS.map((subject) => (
-        <Bubble key={subject}>
-          <BubbleText>{subject[0]}</BubbleText>
-        </Bubble>
-      ))}
-    </View>
-  );
-}
 
 /** A login is saved, but the server couldn't be reached to check it. */
 export function UnreachableScreen({ onRetry, onLogOut }: { onRetry: () => void; onLogOut: () => void }) {
   const palette = usePalette();
   const look = useLook();
   return (
-    <AuthScreen centered hero={<Illustration name="offline" />}>
+    <AuthScreen centered hero={look.owl ? <OwlMascot name="confused" width={96} tips={owlTips('offline')} bubbleSide="right" /> : <Illustration name="offline" />}>
       {look.neo ? null : (
         <View style={styles.statusMark}>
           <Bubble size={52} color={palette.warning}>
@@ -181,7 +166,6 @@ export function UnreachableScreen({ onRetry, onLogOut }: { onRetry: () => void; 
 }
 
 const styles = StyleSheet.create({
-  mark: { flexDirection: 'row', gap: 6, marginBottom: 28 },
   forgot: { marginTop: 2, marginBottom: -8 },
   firstTime: { marginTop: 36, gap: 6 },
   firstTimeTitle: { fontSize: 16, fontWeight: '700' },

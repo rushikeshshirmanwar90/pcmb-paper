@@ -18,7 +18,11 @@ test('audited selectors match the API and old scalar and multi-source requests k
   assert.deepEqual(sourceOptions(base).map(s => s.value), ['regular', 'pyq']);
   assert.deepEqual(sourceOptions({ course: 'Foundation' }).map(s => s.value), ['regular']);
   assert.equal(bankBody({ ...base, source: 'pyq', years: ['2020'] }).source, 'pyq');
-  assert.deepEqual(bankBody({ ...base, sources: ['pyq', 'regular'], years: ['2020'] }).years, []);
+  // PYQ years go with PYQs, alone or with Regular (then they narrow only the PYQs); never with Regular alone.
+  assert.deepEqual(bankBody({ ...base, sources: ['pyq', 'regular'], years: ['2020'] }).years, ['2020']);
+  assert.deepEqual(bankBody({ ...base, sources: ['pyq'], years: ['2020'] }).years, ['2020']);
+  assert.deepEqual(bankBody({ ...base, sources: ['regular'], years: ['2020'] }).years, []);
+  assert.deepEqual(bankBody({ ...base, sources: [], years: ['2020'] }).years, []);
 });
 
 test('stored MCQ keys, multiple keys, numerical values and image-only options are mapped without guessing', () => {
@@ -125,12 +129,16 @@ test('browser overflow removes, undoes, replaces and reorders; Add at random pre
   // The form comes first: no number box until Show questions.
   assert.equal(find(tree, 'Field', p => p.label === 'Number of questions'), undefined);
   find(tree, 'Button', p => p.label === 'Show questions').props.onPress(); tree = render();
-  // Nothing is pre-set: the teacher types how many, then adds them.
+  // Nothing is pre-set: the teacher types how many in total, then selects them at random.
   assert.equal(find(tree, 'Field', p => p.label === 'Number of questions').props.value, '');
-  assert.equal(find(tree, 'Button', p => p.label === 'Add at random').props.disabled, true);
-  find(tree, 'Field', p => p.label === 'Number of questions').props.onChangeText('1');
+  assert.equal(find(tree, 'Button', p => p.label === 'Select random questions').props.disabled, true);
+  find(tree, 'Field', p => p.label === 'Number of questions').props.onChangeText('3');
   tree = render();
-  const fill = find(tree, 'Button', p => p.label === 'Add 1 at random');
+  // Two are already selected: it asks first, and keeping them picks only the one more needed for 3.
+  find(tree, 'Button', p => p.label === 'Select random questions').props.onPress(); tree = render();
+  assert.equal(requests, 0, 'nothing is picked before the teacher chooses');
+  assert.ok(find(tree, 'Button', p => p.label === 'Replace selected · pick 3 new'));
+  const fill = find(tree, 'Button', p => p.label === 'Keep selected · add 1 more');
   fill.props.onPress(); fill.props.onPress();
   assert.equal(requests, 1);
   resolvePick([q('2'), q('3'), q('4')]);
@@ -226,7 +234,8 @@ test('random picks ask how many; shortages report what was actually added', asyn
   const render = () => h.render(h.exports.Browser, { session, subjects: ['Physics'], totalSelected: session.questions.length, onChange: next => { session = next; }, onSubject: () => {}, onClose: () => {} });
   find(render(), 'Button', p => p.label === 'Show questions').props.onPress();
   find(render(), 'Field', p => p.label === 'Number of questions').props.onChangeText('3');
-  find(render(), 'Button', p => p.label === 'Add 3 at random').props.onPress();
+  // Nothing selected yet: nothing to ask, the 3 are picked straight away.
+  find(render(), 'Button', p => p.label === 'Select random questions').props.onPress();
   await new Promise(resolve => setImmediate(resolve));
   const tree = render();
   assert.equal(session.questions.length, 1);
@@ -242,6 +251,48 @@ test('random picks ask how many; shortages report what was actually added', asyn
   assert.equal(find(tree, 'Field', p => p.label === 'Search Questions'), undefined, 'no search box');
 });
 
+
+test('select random questions with some already selected: replace them all, keep them and fill up, or nothing to add', async () => {
+  const asked = [];
+  const h = harness('src/screens/teacher/question-selection/subject-selector.tsx', {
+    '@/services/pdf-questions': {
+      fetchBankPage: async () => ({ questions: [], total: 0, hasMore: false }), fetchBankOptions: async () => ({}),
+      fetchBankRandom: async (_body, count, exclude) => { asked.push({ count, exclude: [...exclude] }); return Array.from({ length: count }, (_, i) => q(`new${i}`)); },
+    },
+  }, '\nexports.Browser = SubjectBrowser;');
+  const start = () => ({ ...selection.selectSubjects([], ['Physics'], base, 3)[0], questions: [q('a'), q('b'), q('c')] });
+  let session = start();
+  const render = () => h.render(h.exports.Browser, { session, subjects: ['Physics'], totalSelected: session.questions.length, onChange: next => { session = next; }, onSubject: () => {}, onClose: () => {} });
+  find(render(), 'Button', p => p.label === 'Show questions').props.onPress();
+  const ask = (n) => { find(render(), 'Field', p => p.label === 'Number of questions').props.onChangeText(n); find(render(), 'Button', p => p.label === 'Select random questions').props.onPress(); return render(); };
+
+  // 30 typed, 3 selected, keep: the 3 stay and 27 new ones are picked, never the 3 again.
+  let tree = ask('30');
+  assert.ok(find(tree, 'Text', p => p.children?.join?.('') === 'You already have 3 selected'));
+  find(tree, 'Button', p => p.label === 'Keep selected · add 27 more').props.onPress();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(asked.at(-1), { count: 27, exclude: ['a', 'b', 'c'] });
+  assert.equal(session.questions.length, 30);
+  assert.deepEqual(session.questions.slice(0, 3).map(x => x._id), ['a', 'b', 'c']);
+
+  // 30 typed, 3 selected, replace: the 3 go and 30 new ones are picked.
+  session = start();
+  tree = ask('30');
+  find(tree, 'Button', p => p.label === 'Replace selected · pick 30 new').props.onPress();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(asked.at(-1), { count: 30, exclude: [] });
+  assert.equal(session.questions.length, 30);
+  assert.ok(!session.questions.some(x => ['a', 'b', 'c'].includes(x._id)));
+
+  // 2 typed with 3 already selected: keeping adds nothing, so that choice is off; Cancel asks nothing more.
+  session = start();
+  tree = ask('2');
+  assert.equal(find(tree, 'Button', p => p.label === 'Keep selected · already 3').props.disabled, true);
+  find(tree, 'Pressable', p => p.accessibilityLabel === 'Cancel random selection').props.onPress();
+  tree = render();
+  assert.equal(find(tree, 'Button', p => p.label?.startsWith('Replace selected')), undefined);
+  assert.equal(session.questions.length, 3);
+});
 
 test('anchored popup dismisses outside and Android Back without closing the browser', () => {
   let closed = 0;
@@ -415,21 +466,38 @@ test('filters: Topics stays when a chapter is picked, sources start unpicked, an
   assert.ok(find(tree, 'Button', p => p.label === 'Show questions'));
   find(tree, 'Button', p => p.label === 'Show questions').props.onPress(); tree = render();
 
-  // Add at random: a full add shows no message; the count updates and the box is ready again, empty.
+  // Select at random: once all are selected, only "4 questions selected" shows, not the box or its button.
   tree = render();
   find(tree, 'Field', p => p.label === 'Number of questions').props.onChangeText('4');
   tree = render();
-  find(tree, 'Button', p => p.label === 'Add 4 at random').props.onPress();
+  find(tree, 'Button', p => p.label === 'Select random questions').props.onPress();
   // While adding: a loading line instead of the box.
   tree = render();
   assert.ok(find(tree, 'ActivityIndicator'));
-  assert.ok(find(tree, 'View', p => p.accessibilityLabel === 'Adding 4 questions'));
+  assert.ok(find(tree, 'View', p => p.accessibilityLabel === 'Selecting 4 random questions'));
   assert.equal(find(tree, 'Field', p => p.label === 'Number of questions'), undefined);
   await new Promise(resolve => setImmediate(resolve));
   tree = render();
-  assert.equal(find(tree, 'Notice', p => /added/.test(p.title ?? '')), undefined, 'no success message');
-  assert.equal(find(tree, 'Field', p => p.label === 'Number of questions').props.value, '');
   assert.equal(session.questions.length, 4);
+  assert.equal(find(tree, 'Notice', p => p.title === '4 questions selected').props.tone, 'success');
+  assert.equal(find(tree, 'Field', p => p.label === 'Number of questions'), undefined);
+  assert.equal(find(tree, 'Button', p => p.label === 'Select random questions'), undefined);
+  // Edit brings the box back holding the number used; picking again asks Replace or Keep.
+  find(tree, 'Pressable', p => p.accessibilityLabel === 'Edit number of questions').props.onPress();
+  tree = render();
+  assert.equal(find(tree, 'Field', p => p.label === 'Number of questions').props.value, '4');
+  find(tree, 'Field', p => p.label === 'Number of questions').props.onChangeText('6');
+  find(render(), 'Button', p => p.label === 'Select random questions').props.onPress();
+  tree = render();
+  assert.ok(find(tree, 'Button', p => p.label === 'Keep selected · add 2 more'));
+  find(tree, 'Pressable', p => p.accessibilityLabel === 'Cancel random selection').props.onPress();
+  tree = render();
+  // Changing the selection (here, a filter change and Show questions again) brings the box back.
+  find(tree, 'MultiSelectDropdown', p => p.label === 'Question level').props.onSelect(['Medium']);
+  find(render(), 'Button', p => p.label === 'Show questions').props.onPress();
+  tree = render();
+  assert.ok(find(tree, 'Field', p => p.label === 'Number of questions'));
+  assert.equal(find(tree, 'Notice', p => p.title === '4 questions selected'), undefined);
 });
 
 test('every question card shows its level: Easy, Medium or Difficult', () => {

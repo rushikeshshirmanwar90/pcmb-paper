@@ -93,7 +93,7 @@ export function ForgotPasswordScreen({ initialEmail, onBack }: { initialEmail: s
   }
 
   // The tuition may have typed a student's or teacher's email, so the code can't always reach them.
-  const noAccess = 'No access to this email? Your tuition can set a new password for you. Tuitions can ask the PCMB team.';
+  const noAccess = 'No access to this email? Your tuition can set a new password for you. Tuitions can ask the Quest team.';
 
   if (step === 'email') {
     return (

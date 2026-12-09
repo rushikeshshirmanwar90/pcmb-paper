@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState } from 'react';
-import { Dimensions, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, StyleSheet, View } from 'react-native';
 import { getPalette } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
@@ -37,10 +37,9 @@ export function AnimatedSplashOverlay() {
     },
   });
 
+  // Same artwork + size as the native splash (app.json expo-splash-screen), so the hand-off is seamless.
   const brandMark = (
-    <View style={[styles.splashBrand, { backgroundColor: palette.primary }]}>
-      <Text style={[styles.splashBrandText, { color: palette.onPrimary }]}>PCMB</Text>
-    </View>
+    <Image style={styles.splashBrand} source={require('@/assets/images/splash-icon.png')} contentFit="contain" />
   );
 
   return animate ? (
@@ -140,13 +139,9 @@ const styles = StyleSheet.create({
     height: 71,
   },
   splashBrand: {
-    width: 76,
-    height: 76,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
+    width: 180,
+    height: 208,
   },
-  splashBrandText: { fontSize: 17, fontWeight: '800' },
   background: {
     borderRadius: 40,
     experimental_backgroundImage: `linear-gradient(180deg, #3C9FFE, #0274DF)`,

@@ -40,6 +40,9 @@ import { useCacheKeys } from '@/hooks/use-cache-keys';
 import { DateField } from '@/screens/teacher/date-field';
 import { pickerQuestions, stepBack } from '@/screens/teacher/test-questions';
 import { TestEditSelection } from '@/screens/teacher/question-selection/test-edit-selection';
+import { TestCardMenu, TestPdfSheet, TestSmartPdfSheet } from '@/screens/teacher/test-card-menu';
+import { ActionSheet, afterSheetClose } from '@/screens/teacher/pdf-sheets';
+import { useTestRoomBatches } from '@/screens/teacher/test-room-batches';
 import {
   FILTER_LABELS,
   STATUS_WORDS,
@@ -60,96 +63,312 @@ import {
 } from '@/screens/teacher/test-schedule';
 import { TimeField } from '@/screens/tuition/time-field';
 import { dateTimeLabel, schoolApi, type TeacherOverview, type TestQuestionCopy, type TestSummary } from '@/services/school-api';
+import { openPdf, pdfContentLabel, sharePdf, usePdfLibrary, type SavedPdf } from '@/services/pdf-library';
 import type { Question, Standard, Subject } from '@/types/pcmb';
 
 export const STATUS_BADGE = STATUS_WORDS;
 
 const ALL = 'all';
 
-/** The teacher's Test Room: set tests for batches, and manage upcoming, live and completed ones. */
+// ─── Unified list item ─────────────────────────────────────────────────────
+
+type ListItem =
+  | { kind: 'test'; test: TestSummary; date: string }
+  | { kind: 'pdf'; pdf: SavedPdf; date: string };
+
+/**
+ * The Test Room, for teachers and the tuition alike: tests and PDF papers in
+ * one unified list. Create tests, generate PDFs from them, and manage everything
+ * from the same place.
+ */
 export function TeacherTestsScreen() {
   const palette = usePalette();
   const version = useDataVersion();
   const [batchFilter, setBatchFilter] = useState(ALL);
-  const [filter, setFilter] = useState<TestFilter>('all');
+  const [filter, setFilter] = useState<TestFilter | 'pdfs'>('all');
   const keys = useCacheKeys();
-  // Shared with Home, Batches and Profile (one request); only the batch filter needs it.
-  const overview = useLoad(() => schoolApi.teacherOverview(), [version, keys.teacherOverview], { cacheKey: keys.teacherOverview });
-  // Each batch filter's list is kept, so switching back shows it at once while it refreshes.
-  // The status filters below only sort what's loaded: switching them sends no request.
+  const room = useTestRoomBatches();
   const testsKey = keys.tests(batchFilter === ALL ? undefined : batchFilter);
-  const { data, error, loading, refreshing, refresh, reload } = useLoad(() => schoolApi.tests(batchFilter === ALL ? undefined : batchFilter), [batchFilter, version, testsKey], { cacheKey: testsKey });
+  const { data, error, loading, refreshing, refresh, reload } = useLoad(
+    () => schoolApi.tests(batchFilter === ALL ? undefined : batchFilter),
+    [batchFilter, version, testsKey],
+    { cacheKey: testsKey }
+  );
   const router = useRouter();
   const openTest = useCallback((id: string) => router.push({ pathname: '/test/[testId]', params: { testId: id } } as Href), [router]);
-  const batches = overview.data?.batches ?? [];
+  const [menuTest, setMenuTest] = useState<TestSummary | null>(null);
+  const [pdfTest, setPdfTest] = useState<TestSummary | null>(null);
+  const [smartTest, setSmartTest] = useState<TestSummary | null>(null);
+  const openMenu = useCallback((t: TestSummary) => setMenuTest(t), []);
+  const batches = room.data ?? [];
 
-  const counts = useMemo(() => (data ? Object.fromEntries(TEST_FILTERS.map((s) => [s, filterTests(data, s).length])) as Record<TestFilter, number> : null), [data]);
-  const shown = useMemo(() => (data ? sortTests(filterTests(data, filter)) : []), [data, filter]);
+  // PDF papers saved on this device (from Make a Paper or Download PDF on a test card).
+  const pdfLibrary = usePdfLibrary();
+
+  // Build a unified sorted list of tests + PDFs, newest first.
+  const allItems = useMemo<ListItem[]>(() => {
+    const testItems: ListItem[] = (data ?? []).map((t) => ({ kind: 'test', test: t, date: t.createdAt }));
+    const pdfItems: ListItem[] = pdfLibrary.map((p) => ({ kind: 'pdf', pdf: p, date: p.createdAt }));
+    return [...testItems, ...pdfItems].sort((a, b) => b.date.localeCompare(a.date));
+  }, [data, pdfLibrary]);
+
+  // Count tests by status filter (PDFs are their own category).
+  const counts = useMemo(() => {
+    if (!data) return null;
+    const testCounts = Object.fromEntries(
+      TEST_FILTERS.map((s) => [s, filterTests(data, s).length])
+    ) as Record<TestFilter, number>;
+    return { ...testCounts, pdfs: pdfLibrary.length };
+  }, [data, pdfLibrary]);
+
+  // Apply the active filter.
+  const shown = useMemo<ListItem[]>(() => {
+    if (filter === 'pdfs') return allItems.filter((i) => i.kind === 'pdf');
+    if (filter === 'all') return allItems;
+    // Status filter: only tests, PDFs are hidden when a status is active.
+    return allItems.filter((i) => i.kind === 'test' && filterTests([i.test], filter).length > 0);
+  }, [allItems, filter]);
 
   return (
-    <Screen title="Tests" subtitle="Create tests, monitor students and manage access" onRefresh={refresh} refreshing={refreshing}>
-      <Button label="Create test" icon={{ ios: 'plus', android: 'add' }} onPress={() => router.push('/create-test' as Href)} />
+    <Screen
+      title="Tests"
+      subtitle="Create tests, generate papers and manage everything here"
+      onRefresh={refresh}
+      refreshing={refreshing}
+    >
+      {/* ── Top actions ── */}
+      <Button
+        label="Create test"
+        icon={{ ios: 'plus', android: 'add' }}
+        onPress={() => router.push('/create-test' as Href)}
+      />
+
+      {/* ── Batch filter ── */}
       {batches.length > 1 ? (
         <DropdownSelect
           label="Filter by batch"
-          options={['All batches', ...batches.map(b => b.name)]}
-          selected={batches.find(b => b.id === batchFilter)?.name ?? 'All batches'}
-          onSelect={name => setBatchFilter(batches.find(b => b.name === name)?.id ?? ALL)}
+          options={['All batches', ...batches.map((b) => b.name)]}
+          selected={batches.find((b) => b.id === batchFilter)?.name ?? 'All batches'}
+          onSelect={(name) => setBatchFilter(batches.find((b) => b.name === name)?.id ?? ALL)}
           required
           searchable
         />
       ) : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.statusScroll} contentContainerStyle={styles.statusFilters}>
-        <View accessibilityRole="tablist" accessibilityLabel="Filter tests by status" style={styles.statusRow}>
-          {TEST_FILTERS.map(value => {
+
+      {/* ── Status + PDF filter chips ── */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.statusScroll}
+        contentContainerStyle={styles.statusFilters}
+      >
+        <View accessibilityRole="tablist" accessibilityLabel="Filter by type or status" style={styles.statusRow}>
+          {(TEST_FILTERS as Array<TestFilter | 'pdfs'>).concat(['pdfs']).map((value) => {
             const selected = value === filter;
-            const count = counts ? counts[value] : undefined;
+            const count = counts ? counts[value as keyof typeof counts] : undefined;
+            const label = value === 'pdfs' ? 'PDFs' : FILTER_LABELS[value as TestFilter];
             return (
               <SpringPressable
                 key={value}
                 pressedScale={0.96}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
-                accessibilityLabel={count === undefined ? FILTER_LABELS[value] : `${FILTER_LABELS[value]}, ${count}`}
-                onPress={() => setFilter(value)}
+                accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
+                onPress={() => setFilter(value as TestFilter | 'pdfs')}
                 style={[
                   styles.statusChip,
-                  { backgroundColor: selected ? palette.primarySoft : palette.card, borderColor: selected ? palette.primary : palette.border },
+                  {
+                    backgroundColor: selected ? palette.primarySoft : palette.card,
+                    borderColor: selected ? palette.primary : palette.border,
+                  },
                 ]}
               >
-                <Text style={[styles.statusLabel, { color: selected ? palette.primaryInk : palette.foreground, fontWeight: selected ? '700' : '500' }]}>
-                  {FILTER_LABELS[value]}
+                <Text
+                  style={[
+                    styles.statusLabel,
+                    { color: selected ? palette.primaryInk : palette.foreground, fontWeight: selected ? '700' : '500' },
+                  ]}
+                >
+                  {label}
                 </Text>
-                {count !== undefined ? <Text style={[styles.statusCount, { color: selected ? palette.primaryInk : palette.mutedForeground }]}>{count}</Text> : null}
+                {count !== undefined ? (
+                  <Text style={[styles.statusCount, { color: selected ? palette.primaryInk : palette.mutedForeground }]}>
+                    {count}
+                  </Text>
+                ) : null}
               </SpringPressable>
             );
           })}
         </View>
       </ScrollView>
 
+      {/* ── Stale / error notice ── */}
       {data && error ? <StaleNotice message={error} onRetry={reload} /> : null}
+
+      {/* ── Unified list ── */}
       {loading ? (
-        <SkeletonCard rows={4} label="your tests" />
+        <SkeletonCard rows={4} label="your tests and papers" />
       ) : error && !data ? (
         <ErrorView message={error} onRetry={reload} />
-      ) : !shown.length ? (
+      ) : shown.length === 0 ? (
         <Card>
           <EmptyView
             icon={{ ios: 'list.clipboard', android: 'assignment' }}
-            title={filter === 'all' ? 'No tests yet' : `No ${FILTER_LABELS[filter].toLowerCase()} tests`}
-            text={filter === 'all' ? 'Set a test for a batch; its students take it in the app and you see their results here.' : 'Nothing here right now.'}
+            title={filter === 'all' ? 'Nothing here yet' : filter === 'pdfs' ? 'No PDFs yet' : `No ${FILTER_LABELS[filter as TestFilter].toLowerCase()} tests`}
+            text={
+              filter === 'all'
+                ? 'Create a test for a batch or make a PDF paper — both show up here.'
+                : filter === 'pdfs'
+                ? "PDFs you generate (from a test's ⋯ menu or Make a paper) appear here."
+                : 'Nothing here right now.'
+            }
           />
         </Card>
       ) : (
         <View style={styles.cards}>
-          {shown.map((t) => (
-            <TestCard key={t.id} test={t} onOpen={openTest} />
-          ))}
+          {shown.map((item) =>
+            item.kind === 'test' ? (
+              <TestCard key={`test-${item.test.id}`} test={item.test} onOpen={openTest} onMenu={openMenu} />
+            ) : (
+              <PdfCard key={`pdf-${item.pdf.id}`} pdf={item.pdf} />
+            )
+          )}
         </View>
       )}
 
+      {menuTest ? (
+        <TestCardMenu
+          test={menuTest}
+          onClose={() => setMenuTest(null)}
+          onDownload={() => { const t = menuTest; setMenuTest(null); setPdfTest(t); }}
+          onSmart={() => { const t = menuTest; setMenuTest(null); setSmartTest(t); }}
+          onRetake={() => router.push(`/create-test?retakeOf=${encodeURIComponent(menuTest.id)}` as Href)}
+          onResults={() =>
+            router.push({ pathname: '/test-results/[testId]', params: { testId: menuTest.id } } as Href)
+          }
+        />
+      ) : null}
+      {pdfTest ? <TestPdfSheet test={pdfTest} onClose={() => setPdfTest(null)} /> : null}
+      {smartTest ? <TestSmartPdfSheet test={smartTest} onClose={() => setSmartTest(null)} /> : null}
     </Screen>
   );
+}
+
+// ─── PDF paper card — pixel-perfect match of TestCard ─────────────────────
+
+const PdfCard = memo(function PdfCard({ pdf }: { pdf: SavedPdf }) {
+  const palette = usePalette();
+  const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const detailLine = [
+    `${pdf.questionCount} question${pdf.questionCount === 1 ? '' : 's'}`,
+    pdf.totalMarks ? `${pdf.totalMarks} marks` : null,
+    pdf.pageCount
+      ? `${pdf.pageCount} ${pdf.format === 'smart' ? 'slide' : 'page'}${pdf.pageCount === 1 ? '' : 's'}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const dateLabel = (() => {
+    const d = new Date(pdf.createdAt);
+    const today = new Date();
+    if (d.toDateString() === today.toDateString()) {
+      return `Today, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+    }
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  })();
+
+  // Exactly the same structure as TestCard
+  return (
+    <>
+      <SpringPressable
+        accessibilityRole="button"
+        accessibilityLabel={`${pdf.name}, ${pdf.format === 'smart' ? 'Smart PDF' : 'PDF'}. ${detailLine}. ${pdfContentLabel(pdf)}`}
+        onPress={() => setMenuOpen(true)}
+        style={[styles.testCard, { backgroundColor: palette.card, borderColor: palette.border }]}
+      >
+        {/* Line 1: title + badge + ⋯ — mirrors TestCard exactly */}
+        <View style={styles.cardTop}>
+          <Text style={[styles.cardTitle, { color: palette.foreground }]} numberOfLines={3}>
+            {pdf.name}
+          </Text>
+          <Badge label={pdf.format === 'smart' ? 'Smart PDF' : 'PDF'} tone="primary" />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`More options for ${pdf.name}`}
+            accessibilityHint="Open, share, print or use as a retest"
+            onPress={() => setMenuOpen(true)}
+            hitSlop={10}
+            style={({ pressed }) => [styles.menuBtn, pressed && { backgroundColor: palette.secondary }]}
+          >
+            <Icon name={{ ios: 'ellipsis', android: 'more_vert' }} color={palette.mutedForeground} size={18} />
+          </Pressable>
+        </View>
+
+        {/* Line 2: subject chips */}
+        {pdf.subject ? <SubjectChips subjects={pdf.subject} /> : null}
+
+        {/* Line 3: questions · marks · pages — mirrors "X questions · Y marks · Z min" */}
+        <Text style={[styles.cardLine, styles.cardMeta, { color: palette.mutedForeground }]} numberOfLines={1}>
+          {detailLine}
+        </Text>
+
+        {/* Line 4: content + date — mirrors schedule line */}
+        <Text style={[styles.cardLine, { color: palette.mutedForeground }]} numberOfLines={2}>
+          {pdfContentLabel(pdf)} · {dateLabel}
+        </Text>
+      </SpringPressable>
+
+      {menuOpen ? (
+        <PdfCardMenu
+          pdf={pdf}
+          onClose={() => setMenuOpen(false)}
+          onRetest={() => {
+            setMenuOpen(false);
+            router.push(`/create-test/setup?pdfId=${encodeURIComponent(pdf.id)}` as Href);
+          }}
+        />
+      ) : null}
+    </>
+  );
+});
+
+/** The ⋯ menu for a PDF card — mirrors TestCardMenu's ActionSheet pattern. */
+function PdfCardMenu({
+  pdf,
+  onClose,
+  onRetest,
+}: {
+  pdf: SavedPdf;
+  onClose: () => void;
+  onRetest: () => void;
+}) {
+  const rows = [
+    {
+      key: 'open',
+      label: 'Open PDF',
+      hint: 'Opens in a PDF app on this phone',
+      icon: { ios: 'eye', android: 'visibility' } as const,
+      onPress: () => afterSheetClose(onClose, () => void openPdf(pdf).catch(() => {})),
+    },
+    {
+      key: 'share',
+      label: 'Share',
+      hint: 'WhatsApp, email, Drive…',
+      icon: { ios: 'square.and.arrow.up', android: 'share' } as const,
+      onPress: () => afterSheetClose(onClose, () => void sharePdf(pdf).catch(() => {})),
+    },
+    {
+      key: 'retest',
+      label: 'Use as a test',
+      hint: 'Create a new test with these questions for a batch',
+      icon: { ios: 'arrow.clockwise', android: 'replay' } as const,
+      onPress: () => afterSheetClose(onClose, onRetest),
+    },
+  ];
+  return <ActionSheet title={pdf.name} rows={rows} onClose={onClose} />;
 }
 
 // --- The list ---
@@ -162,7 +381,7 @@ function scheduleLine(t: TestSummary) {
 }
 
 // Memoized: a refresh that leaves a test unchanged doesn't redraw its card.
-const TestCard = memo(function TestCard({ test: t, onOpen }: { test: TestSummary; onOpen: (id: string) => void }) {
+const TestCard = memo(function TestCard({ test: t, onOpen, onMenu }: { test: TestSummary; onOpen: (id: string) => void; onMenu: (test: TestSummary) => void }) {
   const palette = usePalette();
   const onPress = () => onOpen(t.id);
   const badge = STATUS_WORDS[t.status];
@@ -178,6 +397,16 @@ const TestCard = memo(function TestCard({ test: t, onOpen }: { test: TestSummary
           {t.title}
         </Text>
         <Badge label={badge.label} tone={badge.tone} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`More options for ${t.title}`}
+          accessibilityHint="Download PDF, generate Smart PDF, view result or retake this test"
+          onPress={() => onMenu(t)}
+          hitSlop={10}
+          style={({ pressed }) => [styles.menuBtn, pressed && { backgroundColor: palette.secondary }]}
+        >
+          <Icon name={{ ios: 'ellipsis', android: 'more_vert' }} color={palette.mutedForeground} size={18} />
+        </Pressable>
       </View>
       <Text style={[styles.cardLine, { color: palette.foreground }]} numberOfLines={2}>
         {(t.batches ?? [t.batch]).map(b => b.name).join(', ')}
@@ -653,6 +882,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   testCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  menuBtn: { width: 32, height: 32, marginRight: -6, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   cardTitle: { flex: 1, fontSize: 17, fontWeight: '700', letterSpacing: -0.3 },
   cardMeta: { fontVariant: ['tabular-nums'] },
   cardLine: { fontSize: 14, lineHeight: 22 },

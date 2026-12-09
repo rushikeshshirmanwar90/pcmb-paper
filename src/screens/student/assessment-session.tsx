@@ -2,6 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, FlatList, KeyboardAvoidingView, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
 import { Illustration } from '@/design/illustrations';
+import { useLook } from '@/design/look';
+import { OwlIconButton, OwlSheetHeader } from '@/design/owl-kit';
+import { OwlMascot, StillOwls } from '@/design/owl-motion';
+import { PracticeTestXpCard } from '@/screens/student/xp-card';
+import { FinishDialog, QuestionBottomBar, QuestionChips, QuestionPage, QuestionPageTurn, QuestionPaletteSheet, QuestionTools, QuestionTopBar, useQuestionTurn } from '@/design/owl-exam';
+import { owlTips, resultOwlByScore } from '@/design/owl-tips';
+import { OwlMood } from '@/design/owl-tokens';
 import { NeoIconButton, NeoText } from '@/design/neo-kit';
 import { haptic } from '@/design/haptics';
 import { StepSlide, useStepDirection } from '@/design/motion';
@@ -57,7 +64,7 @@ import {
   type TopicStrength,
 } from '@/services/student-api';
 import { face } from '@/design/type';
-import { Neo } from '@/design/tokens';
+import { shape } from '@/design/student-shape';
 
 /** Keeps a column readable on tablets: content stays phone-width, centred. */
 export const column = { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' } as const;
@@ -160,18 +167,27 @@ export function AssessmentSession({
   }
 
   const { assessment } = detail;
-  if (assessment.state === 'ready') return <Intro assessment={assessment} busy={busy} error={error} onStart={start} onDelete={remove} onBack={onBack} />;
+  // Taking it (the intro and the questions) is like the test module: still owls, no pop-in.
+  if (assessment.state === 'ready') {
+    return (
+      <StillOwls>
+        <Intro assessment={assessment} busy={busy} error={error} onStart={start} onDelete={remove} onBack={onBack} />
+      </StillOwls>
+    );
+  }
   if (assessment.state === 'in-progress') {
     return (
-      <Runner
-        detail={detail}
-        backRef={backRef}
-        onLeave={onBack}
-        onSubmitted={(d) => {
-          setJustSubmitted(true);
-          setDetail(d);
-        }}
-      />
+      <StillOwls>
+        <Runner
+          detail={detail}
+          backRef={backRef}
+          onLeave={onBack}
+          onSubmitted={(d) => {
+            setJustSubmitted(true);
+            setDetail(d);
+          }}
+        />
+      </StillOwls>
     );
   }
   return (
@@ -189,7 +205,15 @@ export function AssessmentSession({
 // ─── Shared chrome ─────────────────────────────────────────────────────────
 
 /** The page's header, like every other page: a square back button (or a round close), the title, any extras. */
-export function SheetHeader({ title, onBack, onClose, trailing }: { title: string; onBack?: () => void; onClose?: () => void; trailing?: React.ReactNode }) {
+export function SheetHeader({ title, onBack, onClose, trailing, owl = true }: { title: string; onBack?: () => void; onClose?: () => void; trailing?: React.ReactNode; /** Owl look: the small hello owl at the right (off on the result page). */ owl?: boolean }) {
+  // Owl look: the owl page header, with the small hello owl (practice pages).
+  if (useLook().owl) {
+    return (
+      <View style={column}>
+        <OwlSheetHeader title={title} onBack={onBack} onClose={onClose} trailing={trailing} owl={owl ? OwlMood.practice : undefined} tips={owlTips('practice')} paddingTop={12} />
+      </View>
+    );
+  }
   return (
     <View style={styles.header}>
       <StatusBar style="dark" />
@@ -209,7 +233,7 @@ export function SheetHeader({ title, onBack, onClose, trailing }: { title: strin
 export function SheetFooter({ children }: { children: React.ReactNode }) {
   const palette = usePalette();
   return (
-    <View style={[styles.footer, { borderTopColor: palette.ink, backgroundColor: palette.background }]}>
+    <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
       <View style={[styles.footerInner, column]}>{children}</View>
     </View>
   );
@@ -306,7 +330,7 @@ function Intro({
         <SectionTitle title="Chapters" />
         <Card style={styles.listCard}>
           {a.scope.map((s, i) => (
-            <View key={`${s.standard}|${s.chapter}`} style={[styles.scopeRow, i < a.scope.length - 1 && { borderBottomWidth: Neo.border.width, borderBottomColor: palette.border }]}>
+            <View key={`${s.standard}|${s.chapter}`} style={[styles.scopeRow, i < a.scope.length - 1 && { borderBottomWidth: shape.divider, borderBottomColor: palette.border }]}>
               <Text style={[styles.rowTitle, { color: palette.foreground }]}>{s.chapter}</Text>
               <Text style={[styles.meta, { color: palette.mutedForeground }]}>{s.topics.length ? s.topics.join(', ') : `Whole chapter · ${s.standard}`}</Text>
             </View>
@@ -359,7 +383,7 @@ export function DifficultyBar({ split }: { split: { Easy: number; Medium: number
   ];
   return (
     <View style={styles.diffWrap}>
-      <View accessible accessibilityLabel={`${split.Easy} easy, ${split.Medium} medium, ${split.Hard} hard`} style={[styles.bar, { height: 14, borderRadius: Neo.radius.full, borderWidth: Neo.border.width, borderColor: palette.ink, backgroundColor: palette.secondary }]}>
+      <View accessible accessibilityLabel={`${split.Easy} easy, ${split.Medium} medium, ${split.Hard} hard`} style={[styles.bar, { height: 14, borderRadius: shape.radius.full, borderWidth: shape.border, borderColor: palette.border, backgroundColor: palette.secondary }]}>
         {parts.map((p) => (p.n ? <View key={p.key} style={{ flex: p.n / total, backgroundColor: p.color }} /> : null))}
       </View>
       <View style={styles.legend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -406,6 +430,10 @@ function Runner({
   const submittedRef = useRef(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const saverRef = useRef<AnswerSaver | null>(null);
+  // Owl look: the exam's question screen (owl-exam.tsx): the page turn, the finish dialog.
+  const owl = useLook().owl;
+  const qt = useQuestionTurn();
+  const [asking, setAsking] = useState(false);
   // The latest callback, so the clock below isn't restarted on every render.
   const onSubmittedRef = useRef(onSubmitted);
   useEffect(() => {
@@ -491,7 +519,26 @@ function Runner({
   const isAnswered = (index: number) => (answers.get(index) ?? null) !== null;
   const answeredCount = questions.filter((q) => isAnswered(q.index)).length;
 
+  /** Owl look: the question card's chips, and a still copy of a question's page for the page turn. */
+  const marksLabel = `+${a.marksPerQuestion}${a.negativeMarks ? ` / −${a.negativeMarks}` : ''}`;
+  const chipsAt = (i: number) => <QuestionChips number={i + 1} total={questions.length} marks={marksLabel} marked={marked.has(questions[i].index)} />;
+  const pageCopy = (i: number) => (
+    <QuestionPage owl="slot">
+      <QuestionView question={questions[i]} selected={answersRef.current.get(questions[i].index) ?? null} cardTop={chipsAt(i)} />
+    </QuestionPage>
+  );
+  /** Owl look: to another question, turning the page (taps while it turns are ignored). */
+  const moveTo = (i: number) => {
+    if (i === current || i < 0 || i >= questions.length || qt.turning.current) return;
+    if (qt.animates) qt.begin(i > current ? 1 : -1, pageCopy(current), pageCopy(i));
+    setCurrent(i);
+  };
+
   const askSubmit = () => {
+    if (owl) {
+      setAsking(true);
+      return;
+    }
     const left = questions.length - answeredCount;
     const notes = [
       left ? `${left} question${left === 1 ? ' is' : 's are'} not answered.` : 'Every question is answered.',
@@ -533,6 +580,116 @@ function Runner({
   const markedNow = marked.has(q.index);
   const timerColors =
     remaining === null ? null : remaining <= 60 ? [palette.dangerSoft, palette.dangerInk] : remaining <= 300 ? [palette.warningSoft, palette.warningInk] : [palette.secondary, palette.foreground];
+
+  if (owl) {
+    const left = questions.length - answeredCount;
+    return (
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+        <QuestionTopBar
+          paddingTop={10}
+          leading={<OwlIconButton icon={{ ios: 'chevron.left', android: 'arrow_back' }} label="Back" onPress={askLeave} />}
+          overline={`${a.subject} · Practice test`}
+          title={a.title}
+          timer={remaining !== null ? { text: clock(remaining), label: `Time left, ${spokenDuration(remaining)}`, urgent: remaining <= 60 } : null}
+          saved={saveState === 'error' ? 'error' : saveState === 'saved' ? 'saved' : 'saving'}
+          onRetrySave={() => saverRef.current?.retryNow()}
+          answered={{ count: answeredCount, total: questions.length }}
+          onOpenPalette={() => setShowGrid(true)}
+          progress={answeredCount / questions.length}
+        />
+        <ScrollView ref={scrollRef} contentContainerStyle={[styles.owlBody, column]} keyboardShouldPersistTaps="handled" onScroll={qt.onScroll} scrollEventThrottle={16}>
+          <QuestionPageTurn state={qt}>
+            <QuestionPage owl={qt.turn ? 'hidden' : 'live'} tools={<QuestionTools marked={markedNow} onToggleMark={toggleMark} onClear={isAnswered(q.index) ? () => select(null) : null} />}>
+              <QuestionView
+                question={q}
+                selected={answers.get(q.index) ?? null}
+                onSelect={(value) => {
+                  haptic.select();
+                  select(value);
+                }}
+                cardTop={chipsAt(current)}
+              />
+            </QuestionPage>
+          </QuestionPageTurn>
+        </ScrollView>
+        <QuestionBottomBar
+          paddingBottom={12}
+          top={<ErrorText message={error} />}
+          prev={{
+            label: 'Previous',
+            disabled: current === 0,
+            onPress: () => {
+              haptic.tap();
+              moveTo(current - 1);
+            },
+          }}
+          next={
+            last
+              ? { label: 'Submit', icon: { ios: 'paperplane.fill', android: 'send' }, onPress: askSubmit, loading: submitting }
+              : {
+                  label: 'Next',
+                  onPress: () => {
+                    haptic.tap();
+                    moveTo(current + 1);
+                  },
+                }
+          }
+          quiet={[!last && { label: 'Submit now', onPress: askSubmit, disabled: submitting }]}
+        />
+        {showGrid ? (
+          <QuestionPaletteSheet
+            showUnvisited={false}
+            onClose={() => setShowGrid(false)}
+            submit={{ label: 'Submit', icon: { ios: 'paperplane.fill', android: 'send' }, disabled: submitting, onPress: () => { setShowGrid(false); askSubmit(); } }}
+            groups={[
+              {
+                cells: questions.map((x, i) => {
+                  const done = isAnswered(x.index);
+                  const isMarked = marked.has(x.index);
+                  const here = i === current;
+                  return {
+                    key: x.index,
+                    number: i + 1,
+                    state: done ? ('answered' as const) : ('unanswered' as const),
+                    marked: isMarked,
+                    current: here,
+                    accessibilityLabel: `Question ${i + 1}, ${[done ? 'answered' : 'not answered', isMarked ? 'marked for review' : null, here ? 'current' : null].filter(Boolean).join(', ')}`,
+                    onPress: () => {
+                      moveTo(i);
+                      setShowGrid(false);
+                    },
+                  };
+                }),
+              },
+            ]}
+          />
+        ) : null}
+        {asking ? (
+          <FinishDialog
+            title="Submit your answers?"
+            text={`${left ? `${left} question${left === 1 ? ' is' : 's are'} not answered. ` : ''}You can't change answers after submitting.`}
+            counts={[
+              { label: 'Answered', value: answeredCount, tone: 'green' },
+              { label: 'Unanswered', value: left, tone: 'slate' },
+              { label: 'Marked', value: marked.size, tone: 'orange' },
+            ]}
+            confirm={{
+              label: 'Submit',
+              icon: { ios: 'paperplane.fill', android: 'send' },
+              onPress: () => {
+                setAsking(false);
+                void submit();
+              },
+            }}
+            cancelLabel="Keep going"
+            onCancel={() => setAsking(false)}
+          />
+        ) : null}
+        {/* Over the whole runner until the server has marked it; the result follows. */}
+        {submitting ? <SubmittingAnswers answered={answeredCount} total={questions.length} /> : null}
+      </KeyboardAvoidingView>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -708,6 +865,8 @@ function Result({
   onRetake: (topics: TopicPick[]) => void;
 }) {
   const palette = usePalette();
+  // Owl look: the result's owl, in place of the neo artwork: sad under 30%, hello up to 60%, cheering above.
+  const resultOwl = useLook().owl;
   const { assessment: a, questions, report } = detail;
   const [filter, setFilter] = useState<Filter>('all');
   const [topicFilter, setTopicFilter] = useState<TopicStrength | null>(null);
@@ -765,9 +924,10 @@ function Result({
         {a.result ? (
           <>
             <View style={styles.resultArt}>
-              <Illustration name="assessmentResult" />
+              {resultOwl ? <ResultMoodOwl percent={percentOf(a.result.score, a.result.maxScore)} /> : <Illustration name="assessmentResult" />}
             </View>
             <ScoreCard assessment={a} />
+            {justSubmitted && resultOwl ? <PracticeTestXpCard assessmentId={a.id} title={a.title} /> : null}
           </>
         ) : null}
 
@@ -878,7 +1038,7 @@ function Result({
 
   return (
     <View style={styles.flex}>
-      <SheetHeader title="Result" onBack={onBack} />
+      <SheetHeader title="Result" onBack={onBack} owl={false} />
       {/* One list: the score and report are its header, the answer cards its items (virtualized). */}
       <FlatList
         ref={listRef}
@@ -958,6 +1118,16 @@ const AnswerCard = React.memo(function AnswerCard({
     </Card>
   );
 });
+
+/** The practice result's owl by score (owl-tips.ts resultOwlByScore), about the same size whichever mood. It keeps its face when tapped. */
+function ResultMoodOwl({ percent }: { percent: number }) {
+  const { mood, tips } = resultOwlByScore(percent);
+  // A still owl: no animation or pop-in on the result page.
+  return <OwlMascot name={mood} tapMood={mood} width={OWL_RESULT_WIDTH[mood]} still tips={tips} bubbleSide="right" />;
+}
+
+/** Widths that make the three owls look about the same size (their pictures differ in shape). */
+const OWL_RESULT_WIDTH = { sad: 120, hello: 120, cheer: 150 } as const;
 
 function ScoreCard({ assessment: a }: { assessment: AssessmentSummary }) {
   const palette = usePalette();
@@ -1065,7 +1235,7 @@ function ChapterTree({ report, onSee }: { report: AssessmentReport; onSee: (t: T
         return (
           <View
             key={`${c.standard}|${c.chapter}`}
-            style={[styles.treeChapter, i < tree.length - 1 && { borderBottomWidth: Neo.border.width, borderBottomColor: palette.border }]}
+            style={[styles.treeChapter, i < tree.length - 1 && { borderBottomWidth: shape.divider, borderBottomColor: palette.border }]}
           >
             <View style={styles.topicTop}>
               <View style={styles.treeIcon}>
@@ -1134,7 +1304,7 @@ function TreeBranch({ last, children, accessibilityLabel, onPress }: { last: boo
 function BreakdownRow({ title, tally, last }: { title: string; tally: StrengthTally; last: boolean }) {
   const palette = usePalette();
   return (
-    <View style={[styles.breakdown, !last && { borderBottomWidth: Neo.border.width, borderBottomColor: palette.border }]}>
+    <View style={[styles.breakdown, !last && { borderBottomWidth: shape.divider, borderBottomColor: palette.border }]}>
       <View style={styles.topicTop}>
         <Text style={[styles.rowTitle, styles.flex, { color: palette.foreground }]} numberOfLines={2}>
           {title}
@@ -1162,16 +1332,17 @@ const styles = StyleSheet.create({
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   quiet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, alignSelf: 'center' },
   quietText: { fontSize: 15, fontFamily: face.bold },
-  footer: { borderTopWidth: Neo.border.width },
+  footer: { borderTopWidth: shape.divider },
+  owlBody: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 },
   footerInner: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 8 },
   body: { padding: 16, gap: 16, paddingBottom: 32 },
 
   hero: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  heroTile: { width: 52, height: 52, borderRadius: Neo.radius.lg, alignItems: 'center', justifyContent: 'center' },
+  heroTile: { width: 52, height: 52, borderRadius: shape.radius.lg, alignItems: 'center', justifyContent: 'center' },
   heroTitle: { fontSize: 22, lineHeight: 28, fontFamily: face.heavy },
   meta: { fontSize: 13, lineHeight: 19, marginTop: 2 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  fact: { flexGrow: 1, flexBasis: '45%', borderWidth: Neo.border.width, borderRadius: Neo.radius.md, paddingVertical: 12, paddingHorizontal: 14, gap: 2 },
+  fact: { flexGrow: 1, flexBasis: '45%', borderWidth: shape.border, borderRadius: shape.radius.md, paddingVertical: 12, paddingHorizontal: 14, gap: 2 },
   factLabel: { fontSize: 12, fontFamily: face.semibold },
   factValue: { fontSize: 20, fontFamily: face.heavy, fontVariant: ['tabular-nums'] },
   planCard: { gap: 10, padding: 16 },
@@ -1188,30 +1359,30 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendText: { fontSize: 12, fontVariant: ['tabular-nums'] },
-  swatch: { width: 12, height: 12, borderRadius: Neo.radius.xs },
+  swatch: { width: 12, height: 12, borderRadius: shape.radius.xs },
 
-  timer: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 36, borderRadius: Neo.radius.full, marginRight: 4 },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 36, borderRadius: shape.radius.full, marginRight: 4 },
   timerText: { fontSize: 16, fontFamily: face.heavy, fontVariant: ['tabular-nums'] },
-  statusBar: { borderBottomWidth: Neo.border.width, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, gap: 8 },
+  statusBar: { borderBottomWidth: shape.divider, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, gap: 8 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   position: { fontSize: 15, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
   saveStatus: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2, alignSelf: 'flex-start' },
   saveText: { fontSize: 12, lineHeight: 16 },
   resultHeader: { gap: 14 },
-  gridToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: Neo.radius.md, borderWidth: Neo.border.width },
+  gridToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: shape.radius.md, borderWidth: shape.border },
   gridToggleText: { fontSize: 14, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
-  gridPanel: { borderBottomWidth: Neo.border.width, paddingHorizontal: 16, paddingVertical: 12 },
+  gridPanel: { borderBottomWidth: shape.divider, paddingHorizontal: 16, paddingVertical: 12 },
   gridScroll: { maxHeight: 232 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4, paddingRight: 4 },
-  cell: { width: 44, height: 44, borderRadius: Neo.radius.md, alignItems: 'center', justifyContent: 'center' },
+  cell: { width: 44, height: 44, borderRadius: shape.radius.md, alignItems: 'center', justifyContent: 'center' },
   cellText: { fontSize: 15, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
-  cellMark: { position: 'absolute', top: -4, right: -4, width: 14, height: 14, borderRadius: 7, borderWidth: Neo.border.width },
+  cellMark: { position: 'absolute', top: -4, right: -4, width: 14, height: 14, borderRadius: 7, borderWidth: shape.border },
 
   qMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   qMetaText: { flex: 1, fontSize: 13, fontFamily: face.heavy, letterSpacing: 0.3 },
   qMarks: { fontSize: 13, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
   qTools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 },
-  markButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: Neo.radius.full, borderWidth: Neo.border.width },
+  markButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: shape.radius.full, borderWidth: shape.border },
   markText: { fontSize: 14, fontFamily: face.bold },
 
   reviewTitle: { fontSize: 20, lineHeight: 26, fontFamily: face.heavy },
@@ -1219,7 +1390,7 @@ const styles = StyleSheet.create({
   scoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: -6 },
   scoreBig: { fontSize: 44, lineHeight: 52, fontFamily: face.heavy, fontVariant: ['tabular-nums'] },
   scoreOf: { fontSize: 20, fontFamily: face.semibold },
-  divider: { height: Neo.border.width },
+  divider: { height: shape.divider },
 
   topicCard: { gap: 10, padding: 16 },
   topicTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -1251,7 +1422,7 @@ const styles = StyleSheet.create({
   breakdownValue: { fontSize: 14, fontFamily: face.bold, fontVariant: ['tabular-nums'] },
   adviceCard: { gap: 10 },
   actions: { gap: 10 },
-  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 36, paddingHorizontal: 12, borderRadius: Neo.radius.full, borderWidth: Neo.border.width, maxWidth: '100%' },
+  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 36, paddingHorizontal: 12, borderRadius: shape.radius.full, borderWidth: shape.border, maxWidth: '100%' },
   filterChipText: { fontSize: 14, fontFamily: face.bold, flexShrink: 1 },
   answerCard: { gap: 12 },
   answerTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },

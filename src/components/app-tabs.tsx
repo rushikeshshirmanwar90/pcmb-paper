@@ -16,6 +16,7 @@ import { useTabNavigation } from '@/context/tab-context';
 import { TAB_BAR_HEIGHT } from '@/hooks/use-tab-bar-height';
 import { useDesign } from '@/design/scope';
 import { NeoTabBar, useNeoPalette } from '@/design/neo-kit';
+import { OwlTabBar, useOwl } from '@/design/owl-kit';
 
 import type { AppTab } from '@/navigation/tabs';
 
@@ -63,7 +64,11 @@ export default function AppTabs({ tabs }: { tabs: AppTab[] }) {
     internalPagerRef.current?.setPageWithoutAnimation(index);
   };
 
-  const neo = useDesign() === 'neo';
+  const design = useDesign();
+  const neo = design === 'neo';
+  const owl = design === 'owl';
+  /** Either student look: the tab switch renders the screens at a lower priority. */
+  const student = neo || owl;
 
   // Built once: switching tabs mustn't re-render every tab's screen.
   const pages = useMemo(
@@ -76,7 +81,7 @@ export default function AppTabs({ tabs }: { tabs: AppTab[] }) {
     [tabs]
   );
 
-  // Student look: the page flips at once and the screens catch up just after,
+  // Student looks: the page flips at once and the screens catch up just after,
   // at a lower priority, so the bar never waits for them.
   const handleNeoTabPress = (index: number) => {
     internalPagerRef.current?.setPageWithoutAnimation(index);
@@ -100,14 +105,16 @@ export default function AppTabs({ tabs }: { tabs: AppTab[] }) {
         onPageSelected={(e) => {
           const page = e.nativeEvent.position;
           // Student look: a swipe (or the page flip after a tap) updates the screens at a lower priority too.
-          if (neo) startTransition(() => setActiveTab(page));
+          if (student) startTransition(() => setActiveTab(page));
           else setActiveTab(page);
         }}>
         {pages}
       </PagerView>
 
       {/* ── Bottom Navigation Bar ── */}
-      {neo ? (
+      {owl ? (
+        <OwlTabs tabs={tabs} active={activeTab} onPress={handleNeoTabPress} bottomInset={insets.bottom} />
+      ) : neo ? (
         <NeoTabs tabs={tabs} active={activeTab} onPress={handleNeoTabPress} bottom={Math.max(insets.bottom, 8) + 8} />
       ) : (
       <View
@@ -213,6 +220,25 @@ function NeoTabs({ tabs, active, onPress, bottom }: { tabs: AppTab[]; active: nu
   );
 }
 
+/** Owl look: the white bar on the bottom edge; the current tab is a gold pill. */
+function OwlTabs({ tabs, active, onPress, bottomInset }: { tabs: AppTab[]; active: number; onPress: (index: number) => void; bottomInset: number }) {
+  const o = useOwl();
+  // The tapped tab lights up on the tap itself, before the screen switch has finished rendering.
+  const [tapped, setTapped] = useState<number | null>(null);
+  if (tapped !== null && tapped === active) setTapped(null);
+  const shown = tapped ?? active;
+  const press = (index: number) => {
+    setTapped(index);
+    onPress(index);
+  };
+  const items = tabs.map((t, i) => ({ key: String(i), label: t.label, icon: { ios: i === shown ? t.icon.sf.selected : t.icon.sf.default, android: t.icon.md } }));
+  return (
+    <View style={[styles.owlBarWrap, { backgroundColor: o.bg }]}>
+      <OwlTabBar tabs={items} value={String(shown)} onChange={(k) => press(Number(k))} bottomInset={bottomInset} />
+    </View>
+  );
+}
+
 /** The pill's height: 48 tabs + 8 padding top and bottom. */
 const NEO_BAR = 64;
 
@@ -224,6 +250,8 @@ const styles = StyleSheet.create({
   neoBarWrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
   neoBand: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   neoBar: { width: '100%', maxWidth: 520 },
+  // The bar's rounded top corners show the page colour behind them.
+  owlBarWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   pager: {
     flex: 1,
   },

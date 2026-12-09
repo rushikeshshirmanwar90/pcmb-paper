@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode, type Ref } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { Text } from '@/components/app-text';
 import { usePreventRemove, useRouter } from 'expo-router';
 import { confirmAction } from '@/components/account-section';
@@ -8,6 +8,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useIsDark } from '@/design/scope';
 import { Button, ErrorText, Icon, NeoSheetHeader, usePalette } from '@/components/kit';
 import { useLook } from '@/design/look';
+import type { OwlArtName } from '@/design/owl-art';
+import { OwlSheetHeader } from '@/design/owl-kit';
 import { KeyboardAwareScrollView, KeyboardSafeView, useKeyboardVisible } from '@/components/keyboard-safe-view';
 import { MaxContentWidth } from '@/constants/theme';
 
@@ -71,9 +73,23 @@ export function StackScreen({
   refreshing = false,
   footer,
   scrollRef,
+  owl,
+  owlTips,
+  header,
+  bareFooter = false,
+  onScroll,
 }: PropsWithChildren<{
   title: string;
   subtitle?: string;
+  /** The scroll view's offset as it scrolls (the owl question screen's page turn). */
+  onScroll?: ScrollViewProps['onScroll'];
+  /** Replaces the header (the owl question screen's top bar). */
+  header?: ReactNode;
+  /** The footer draws its own bar (the owl question screen's bottom bar). */
+  bareFooter?: boolean;
+  /** Owl look only: a small owl at the right of the header (practice pages: the hello owl). */
+  owl?: OwlArtName;
+  owlTips?: readonly string[];
   /** Called by the header's back button instead of going straight back, e.g. to ask about unsaved changes. */
   onBack?: () => void;
   onRefresh?: () => void;
@@ -89,7 +105,11 @@ export function StackScreen({
   const dark = useIsDark();
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: palette.background }]}>
-      {look.neo ? (
+      {header ? (
+        header
+      ) : look.owl ? (
+        <OwlSheetHeader title={title} subtitle={subtitle} onBack={onBack ?? goBack} owl={owl} tips={owlTips} paddingTop={10} />
+      ) : look.neo ? (
         <View>
           <StatusBar style={dark ? 'light' : 'dark'} />
           <NeoSheetHeader title={title} onClose={onBack ?? goBack} closeIcon="back" />
@@ -119,13 +139,15 @@ export function StackScreen({
       <KeyboardSafeView>
         <KeyboardAwareScrollView
           ref={scrollRef}
+          onScroll={onScroll}
+          scrollEventThrottle={onScroll ? 16 : undefined}
           contentContainerStyle={[styles.body, { paddingBottom: footer ? 16 : Math.max(insets.bottom, 16) + 8 }]}
           keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} /> : undefined}
         >
           {children}
         </KeyboardAwareScrollView>
-        {footer ? (
+        {footer && bareFooter ? footer : footer ? (
           <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.card, paddingBottom: keyboardVisible ? 12 : Math.max(insets.bottom, 12) }, look.rule('top'), look.neo && { backgroundColor: palette.background }]}>
             {footer}
           </View>
@@ -136,9 +158,31 @@ export function StackScreen({
 }
 
 /** A sheet's frame as a full screen, so a sheet's body can open as a page (same props as DetailSheet). */
-export function PageFrame({ title, onClose, footer, scrollRef, children }: PropsWithChildren<{ visible?: boolean; title: string; onClose: () => void; footer?: ReactNode; scrollRef?: Ref<ComponentRef<typeof ScrollView>> }>) {
+export function PageFrame({
+  title,
+  onClose,
+  footer,
+  scrollRef,
+  owl,
+  owlTips,
+  header,
+  bareFooter,
+  onScroll,
+  children,
+}: PropsWithChildren<{
+  visible?: boolean;
+  title: string;
+  onClose: () => void;
+  footer?: ReactNode;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  owl?: OwlArtName;
+  owlTips?: readonly string[];
+  header?: ReactNode;
+  bareFooter?: boolean;
+  onScroll?: ScrollViewProps['onScroll'];
+}>) {
   return (
-    <StackScreen title={title} onBack={onClose} footer={footer} scrollRef={scrollRef}>
+    <StackScreen title={title} onBack={onClose} footer={footer} scrollRef={scrollRef} owl={owl} owlTips={owlTips} header={header} bareFooter={bareFooter} onScroll={onScroll}>
       {children}
     </StackScreen>
   );

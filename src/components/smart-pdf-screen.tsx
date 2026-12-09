@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Chips, Field, Icon, usePalette } from '@/components/kit';
 import { KeyboardAwareScrollView } from '@/components/keyboard-safe-view';
@@ -6,6 +6,7 @@ import { useAuth } from '@/context/auth-context';
 import { createSmartPdf, PdfRequestError, type PdfStage } from '@/services/question-pdf';
 import type { SavedPdf } from '@/services/pdf-library';
 import { loadSmartSlideSettings, saveSmartSlideSettings } from '@/services/smart-pdf-prefs';
+import { PdfGeneratingAnimation } from '@/components/pdf-generating-animation';
 import {
   chooseMcqLayout,
   DEFAULT_SMART_SLIDE_SETTINGS,
@@ -315,12 +316,7 @@ export function SmartPdfScreen({
       ) : null}
 
       {stage ? (
-        <View style={styles.progress}>
-          <ActivityIndicator color={palette.primary} />
-          <Text accessibilityLiveRegion="polite" style={[styles.meta, { color: palette.mutedForeground }]}>
-            {`${STAGE_TEXT[stage]} Keep the app open until it’s ready.`}
-          </Text>
-        </View>
+        <PdfGeneratingAnimation stage={stage} questionCount={questions.length} />
       ) : (
         <View style={styles.actions}>
           <Button
