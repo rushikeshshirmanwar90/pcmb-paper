@@ -151,13 +151,25 @@ export type StudentInput = Partial<{
   enrollmentMethod: EnrollmentMethod;
 }>;
 
+/**
+ * What happened to an invitation email: sent now, queued (the server sends it
+ * in a few seconds; the student's invitationStatus shows the outcome), or failed.
+ */
+export type EmailStatus = 'sent' | 'queued' | 'failed';
+
 export interface CreateStudentResult {
   student: Student;
   enrollment: 'enrolled' | 'approval_pending' | 'batch_pending';
   pendingCreated: boolean;
+  /** True when sent or queued. */
   emailSent: boolean;
+  emailStatus: EmailStatus;
   emailError: string | null;
 }
+
+// Servers before the mail queue send only emailSent.
+type EmailResult = { emailSent: boolean; emailStatus?: EmailStatus; emailError: string | null };
+const emailOf = (r: EmailResult) => ({ emailSent: r.emailSent, emailStatus: r.emailStatus ?? (r.emailSent ? 'sent' : 'failed'), emailError: r.emailError }) as const;
 
 // The server sends `program` and `academicYear` from Step 2 on; older
 // servers don't, so they're filled in here from the legacy track.
@@ -234,17 +246,17 @@ export const tuitionApi = {
   students: (filter: { batchId?: string | null; q?: string; accountStatus?: string | null } = {}) =>
     api<{ students: FromServer<Student>[] }>(`/tuition/students${q({ batchId: filter.batchId, q: filter.q, accountStatus: filter.accountStatus })}`).then((r) => r.students.map(withStudent)),
   createStudent: (input: StudentInput) =>
-    api<{ student: FromServer<Student>; enrollment: CreateStudentResult['enrollment']; pendingCreated: boolean; emailSent: boolean; emailError: string | null }>(
+    api<{ student: FromServer<Student>; enrollment: CreateStudentResult['enrollment']; pendingCreated: boolean } & EmailResult>(
       '/tuition/students', { method: 'POST', body: withTrack(input) }
-    ).then((r) => ({ student: withStudent(r.student), enrollment: r.enrollment, pendingCreated: r.pendingCreated, emailSent: r.emailSent, emailError: r.emailError })),
+    ).then((r): CreateStudentResult => ({ student: withStudent(r.student), enrollment: r.enrollment, pendingCreated: r.pendingCreated, ...emailOf(r) })),
   updateStudent: (id: string, input: StudentInput) =>
     api<{ student: FromServer<Student> }>(`/tuition/students/${id}`, { method: 'PATCH', body: withTrack(input) }).then((r) => withStudent(r.student)),
   deleteStudent: (id: string) => api(`/tuition/students/${id}`, { method: 'DELETE' }),
   resetStudentPassword: (id: string, password: string) => api(`/tuition/students/${id}/password`, { method: 'POST', body: { password } }),
   resendInvitation: (id: string) =>
-    api<{ student: FromServer<Student>; emailSent: boolean; emailError: string | null }>(
+    api<{ student: FromServer<Student> } & EmailResult>(
       `/tuition/students/${id}/resend-invitation`, { method: 'POST' }
-    ).then((r) => ({ student: withStudent(r.student), emailSent: r.emailSent, emailError: r.emailError })),
+    ).then((r) => ({ student: withStudent(r.student), ...emailOf(r) })),
 
   weightage: (track: Track, subject: SchoolSubject) => api<Weightage>(`/tuition/weightage${q({ track, subject })}`),
   saveWeightage: (track: Track, subject: SchoolSubject, chapters: Weightage['chapters']) =>

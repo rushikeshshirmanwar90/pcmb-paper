@@ -292,7 +292,7 @@ function PendingInvitationsList({ students, onAction }: { students: Student[]; o
     try {
       const result = await tuitionApi.resendInvitation(s.id);
       if (result.emailSent) {
-        onAction(`New invitation sent to ${s.email}.`);
+        onAction(result.emailStatus === 'queued' ? `New invitation is on its way to ${s.email}.` : `New invitation sent to ${s.email}.`);
       } else {
         onAction(`Could not send the email${result.emailError ? `: ${result.emailError}` : ''}. Try again later.`, 'danger');
       }
@@ -549,7 +549,8 @@ export function StudentDetailsContent({
                 if (!r.emailSent) throw new Error(r.emailError ?? "Couldn't send the email.");
                 return r.student;
               },
-              `New invitation sent to ${student.email}.`
+              // Sent now or queued: the status above shows "Email Not Sent" if it fails later.
+              `New invitation is on its way to ${student.email}.`
             )}
             disabled={busy}
           />
@@ -984,7 +985,7 @@ function MethodOption({ selected, onPress, title, description, icon }: {
 }
 
 function createSuccessMessage(result: CreateStudentResult, email: string): string {
-  const { student, enrollment, emailSent, emailError } = result;
+  const { student, enrollment, emailSent, emailStatus, emailError } = result;
   const batchName = student.batch?.name;
   let msg: string;
   switch (enrollment) {
@@ -999,7 +1000,7 @@ function createSuccessMessage(result: CreateStudentResult, email: string): strin
       break;
   }
   if (emailSent) {
-    msg += `Invitation sent to ${email}. The student will appear under Invitations Pending until they activate their account.`;
+    msg += `${emailStatus === 'queued' ? `Invitation is on its way to ${email}` : `Invitation sent to ${email}`}. The student will appear under Invitations Pending until they activate their account.`;
   } else {
     msg += `Student invitation was created, but the email could not be sent${emailError ? `: ${emailError}` : ''}. You can retry from Invitations Pending.`;
   }
