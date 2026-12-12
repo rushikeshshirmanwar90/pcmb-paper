@@ -85,7 +85,8 @@ export interface PickedTopic {
 }
 
 /** Where the self-assessment page opens: the list, making one (maybe with topics picked), or one assessment. */
-export type AssessmentOpen = { kind: 'home' } | { kind: 'build'; subject: SchoolSubject; preset: PickedTopic[] | null } | { kind: 'session'; id: string };
+/** build.count: how many questions to start with (a 5-question re-check after a test); the student can still change it. */
+export type AssessmentOpen = { kind: 'home' } | { kind: 'build'; subject: SchoolSubject; preset: PickedTopic[] | null; count?: number } | { kind: 'session'; id: string };
 
 /** The self-assessment page: /practice/assessment[?id=…|?new=Subject[&topics=JSON]] */
 export function assessmentHref(at: AssessmentOpen): Href {
@@ -93,13 +94,14 @@ export function assessmentHref(at: AssessmentOpen): Href {
   if (at.kind === 'build') {
     const query = new URLSearchParams({ new: at.subject });
     if (at.preset?.length) query.set('topics', JSON.stringify(at.preset.map((t) => [t.standard, t.chapter, t.topic])));
+    if (at.count) query.set('count', String(at.count));
     return `/practice/assessment?${query.toString()}` as Href;
   }
   return '/practice/assessment' as Href;
 }
 
 /** Where a self-assessment link opens; anything unreadable opens the list. */
-export function assessmentFromParams(p: { id?: string; new?: string; topics?: string }): { kind: 'home' } | { kind: 'build'; subject: string; preset: PickedTopic[] | null } | { kind: 'session'; id: string } {
+export function assessmentFromParams(p: { id?: string; new?: string; topics?: string; count?: string }): { kind: 'home' } | { kind: 'build'; subject: string; preset: PickedTopic[] | null; count?: number } | { kind: 'session'; id: string } {
   if (p.id) return { kind: 'session', id: p.id };
   if (p.new) {
     let preset: PickedTopic[] | null = null;
@@ -114,7 +116,8 @@ export function assessmentFromParams(p: { id?: string; new?: string; topics?: st
         preset = null;
       }
     }
-    return { kind: 'build', subject: p.new, preset };
+    const count = Number(p.count);
+    return { kind: 'build', subject: p.new, preset, ...(Number.isInteger(count) && count > 0 && count <= 50 ? { count } : {}) };
   }
   return { kind: 'home' };
 }

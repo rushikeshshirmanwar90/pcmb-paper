@@ -163,9 +163,10 @@ export const marksLabel = (marks: number) => (marks > 0 ? `+${numberLabel(marks)
 
 export const LEVEL_WORDS: Record<TopicLevel, { label: string; tone: 'success' | 'neutral' | 'danger' | 'warning' }> = {
   strong: { label: 'Strong', tone: 'success' },
-  average: { label: 'Average', tone: 'warning' },
-  weak: { label: 'Needs work', tone: 'danger' },
-  'not-enough': { label: 'Not enough data', tone: 'neutral' },
+  // The same words everywhere a topic is rated (papers lib/quest-ai/classify.ts).
+  average: { label: 'Getting there', tone: 'warning' },
+  weak: { label: 'Weak', tone: 'danger' },
+  'not-enough': { label: 'Not enough yet', tone: 'neutral' },
 };
 
 /** Topics grouped under their subject, in the server's order; questions with no topic or chapter form their own group. */
@@ -189,7 +190,7 @@ export function topicLine(t: TopicPerformance): string {
 /** Why a topic has no verdict yet, in the words of the rule. */
 export function notEnoughReason(audience: 'batch' | 'student'): string {
   const answers = audience === 'batch' ? MIN_TOPIC_ANSWERS_BATCH : MIN_TOPIC_ANSWERS_STUDENT;
-  return `A topic is rated once ${MIN_TOPIC_QUESTIONS} of its questions have been answered and it has ${answers} answers in all.`;
+  return `A topic is rated once ${MIN_TOPIC_QUESTIONS} of its questions have been put to ${audience === 'batch' ? 'the class' : 'you'} and ${answers} in all. Skipped questions count as not yet shown.`;
 }
 
 /** A weak topic's evidence: "Accuracy: 38% · Correct: 5/13 attempted". */

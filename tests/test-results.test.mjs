@@ -198,8 +198,9 @@ describe('topics', () => {
     assert.equal(weakEvidence({ accuracy: 38.5, correct: 5, attempted: 13 }), 'Accuracy: 38.5% · Correct: 5/13 attempted');
   });
   test('the minimum-sample rule is explained, for a batch and for one student', () => {
-    assert.match(notEnoughReason('batch'), /2 of its questions.*5 answers/);
-    assert.match(notEnoughReason('student'), /2 of its questions.*2 answers/);
+    assert.match(notEnoughReason('batch'), /2 of its questions have been put to the class and 5 in all/);
+    assert.match(notEnoughReason('student'), /2 of its questions have been put to you and 2 in all/);
+    assert.match(notEnoughReason('student'), /Skipped questions count/);
   });
 });
 

@@ -26,6 +26,7 @@ import {
   type RankFilter,
 } from '@/screens/shared/result-format';
 import { TopicPerformanceList, WeakTopicsSection } from '@/screens/shared/topic-performance';
+import { ClassTopicsSection } from '@/features/quest-ai/class-topics';
 import { QuestionView } from '@/screens/student/question-view';
 import { StudentPerformanceSheet } from '@/screens/teacher/student-performance-sheet';
 import { STATE_WORDS } from '@/screens/teacher/test-monitor';
@@ -52,6 +53,8 @@ export function TestResultsSection({ test, questions }: { test: TestSummary; que
       <SectionTitle title="Topic performance" />
       {data.summary.attempted ? <TopicPerformanceList topics={data.topics} audience="batch" /> : <Muted>Topic performance shows once students have submitted.</Muted>}
       {data.summary.attempted ? <WeakTopicsSection weak={data.weakTopics} audience="batch" /> : null}
+      {/* Quest AI: which wrong options the class chose, and re-teaching notes for each weak topic. */}
+      {data.summary.attempted ? <ClassTopicsSection testId={test.id} /> : null}
       {studentId ? <StudentPerformanceSheet test={test} studentId={studentId} onClose={() => setStudentId(null)} /> : null}
     </>
   );

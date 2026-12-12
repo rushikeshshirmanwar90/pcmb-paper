@@ -12,7 +12,7 @@ import { SelfAssessmentFlow, takeHandedOff, type FlowView } from '@/screens/stud
  * page returns to where it was opened from. The swipe back is off here, so a
  * test isn't left by accident.
  */
-export function AssessmentPage(params: { id?: string; new?: string; topics?: string }) {
+export function AssessmentPage(params: { id?: string; new?: string; topics?: string; count?: string }) {
   const router = useRouter();
   const user = useSignedInUser();
   const subjects = programSubjects(programOf(user));
@@ -20,7 +20,7 @@ export function AssessmentPage(params: { id?: string; new?: string; topics?: str
   const [start] = useState<FlowView>(() => {
     const open = assessmentFromParams(params);
     if (open.kind === 'session') return { kind: 'session', id: open.id, initial: takeHandedOff(open.id) };
-    if (open.kind === 'build') return { kind: 'build', subject: pick(open.subject), preset: open.preset };
+    if (open.kind === 'build') return { kind: 'build', subject: pick(open.subject), preset: open.preset, count: open.count };
     return { kind: 'home' };
   });
   const subject = start.kind === 'build' ? start.subject : subjects[0];

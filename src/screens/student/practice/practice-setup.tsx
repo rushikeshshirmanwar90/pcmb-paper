@@ -59,12 +59,15 @@ const summary = (n: number, noun: string, names: string[]) => `${n} ${noun}${n =
 export function PracticeSetup({
   initialSubject,
   preset,
+  initialCount,
   onBack,
   onCreated,
 }: {
   initialSubject: SchoolSubject;
   /** "Retake my weak topics": these topics (and their chapters) come picked. */
   preset: TopicPick[] | null;
+  /** How many questions to start with (a 5-question re-check after a test). */
+  initialCount?: number;
   onBack: () => void;
   /** The test, made and started: practice opens on its first question. */
   onCreated: (detail: AssessmentDetail) => void;
@@ -79,7 +82,7 @@ export function PracticeSetup({
   // No default: the student chooses how hard.
   const [level, setLevel] = useState<TestLevel | null>(null);
   // null until the student types (or taps − / +): then their number stays, even if topics change.
-  const [countText, setCountText] = useState<string | null>(null);
+  const [countText, setCountText] = useState<string | null>(initialCount ? String(initialCount) : null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

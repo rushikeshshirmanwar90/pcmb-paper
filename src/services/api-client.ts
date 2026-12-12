@@ -52,10 +52,17 @@ export class ApiError extends Error {
 
 const TIMEOUT_MS = 20000;
 
-export async function api<T>(
+type ApiOptions = { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; auth?: boolean; signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number };
+
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  return (await apiWithStatus<T>(path, options)).data;
+}
+
+/** Like api, with the response's status: for answers that differ by success code (200 ready, 202 accepted and still being made). */
+export async function apiWithStatus<T>(
   path: string,
-  { method = 'GET', body, auth = true, signal, headers: extraHeaders, timeoutMs = TIMEOUT_MS }: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; auth?: boolean; signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number } = {}
-): Promise<T> {
+  { method = 'GET', body, auth = true, signal, headers: extraHeaders, timeoutMs = TIMEOUT_MS }: ApiOptions = {}
+): Promise<{ status: number; data: T }> {
   const headers: Record<string, string> = { Accept: 'application/json', ...(auth ? authHeaders() : {}), ...extraHeaders };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -98,5 +105,5 @@ export async function api<T>(
     if (res.status === 401 && auth && token) onExpired?.();
     throw new ApiError(res.status, message);
   }
-  return data as T;
+  return { status: res.status, data: data as T };
 }

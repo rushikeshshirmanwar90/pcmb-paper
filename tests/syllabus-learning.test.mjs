@@ -142,7 +142,8 @@ const practicePlace = load('../src/screens/student/practice/practice-place.ts', 
 const learningMaterial = load('../src/features/syllabus/learning-material.ts', {});
 // What GET /student/syllabus-unit says when no mapping has been imported: no sections, no counts.
 const notImported = { identity: { status: 'ok' }, textbook: { status: 'not-imported', mapping: null, chapters: [], sections: [], explainable: false }, questions: { status: 'none', counts: null } };
-const React = { Fragment: 'Fragment', createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) };
+const React = { Fragment: 'Fragment', createElement: (type, props, ...children) => ({ type, props: { ...props, children } }), useEffect: () => {}, useRef: current => ({ current }) };
+const questLinks = load('../src/features/quest-ai/links.ts', {});
 const kit = Object.fromEntries(['Badge', 'Button', 'Card', 'Chips', 'DetailSheet', 'EmptyView', 'ErrorView', 'Icon', 'ListRow', 'Muted', 'ProgressBar', 'Screen', 'SectionTitle', 'StatGrid', 'StatTile'].map(k => [k, k]));
 const levels = { LEVEL_LABEL: { strong: 'Strong', average: 'Getting there', weak: 'Weak' }, LEVEL_TONE: { strong: 'success', average: 'warning', weak: 'danger' } };
 
@@ -167,7 +168,10 @@ function screenHarness({ id, user = { program: 'JEE', track: 'JEE' }, chapters, 
     '@/context/tab-context': { useTabNavigation: () => ({ goToTab: t => tabs.push(t) }) },
     '@/features/ai-learning/navigation': navigation,
     '@/features/ai-learning/state': { useCompanion: () => (plan instanceof Error ? { data: null, error: plan.message, retry: () => retries.push(1) } : { data: plan, retry() {} }) },
-    '@/features/ai-learning/use-explanation': { useExplanation: cell => { explained.push(cell); return { state: explanation, ask: mode => asked.push(mode) }; } },
+    '@/features/ai-learning/use-explanation': { useExplanation: cell => { explained.push(cell); return { state: explanation, ask: mode => asked.push(mode) }; }, waitingText: () => 'Being prepared.' },
+    '@/features/quest-ai/api': { testIdFrom: questLinks.testIdFrom, questApi: { testInsights: () => ({ topics: [] }) } },
+    '@/features/quest-ai/feedback-row': { FeedbackRow: 'FeedbackRow' },
+    '@/features/quest-ai/mistake-card': { MistakeCard: 'MistakeCard' },
     '@/features/ai-learning/explanation-view': { ExplanationView: 'ExplanationView', ExplanationNotice: 'ExplanationNotice', Disclosure: 'Disclosure' },
     '@/services/school-api': { dayLabel: iso => `on ${iso}` },
     '@/services/student-api': { ...levels, studentApi: { roadmap: subject => { requested.push(subject); return { chapters: roadmap }; }, syllabusUnit: unitId => { unitRequests.push(unitId); return unit; } } },

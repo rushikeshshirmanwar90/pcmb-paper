@@ -467,7 +467,7 @@ export const LEVEL_LABEL: Record<Level, string> = {
   strong: 'Strong',
   average: 'Getting there',
   weak: 'Weak',
-  'not-enough': 'Not enough answers yet',
+  'not-enough': 'Not enough yet',
 };
 
 export const LEVEL_TONE: Record<Level, 'success' | 'warning' | 'danger' | 'neutral'> = {

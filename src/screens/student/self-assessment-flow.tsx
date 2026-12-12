@@ -36,7 +36,7 @@ import { shape } from '@/design/student-shape';
 
 export type FlowView =
   | { kind: 'home' }
-  | { kind: 'build'; subject: SchoolSubject; preset: TopicPick[] | null }
+  | { kind: 'build'; subject: SchoolSubject; preset: TopicPick[] | null; count?: number }
   | { kind: 'session'; id: string; initial?: AssessmentDetail };
 
 /**
@@ -121,6 +121,7 @@ export function SelfAssessmentFlow({
           <PracticeSetup
             initialSubject={view.subject}
             preset={view.preset}
+            initialCount={view.count}
             onBack={home}
             onCreated={(detail) => setView({ kind: 'session', id: detail.assessment.id, initial: detail })}
           />

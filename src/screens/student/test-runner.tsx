@@ -38,7 +38,8 @@ import { mergeSavedAnswers, restorableAnswers, type SavedAnswer } from '@/screen
 import { ApiError } from '@/services/api-client';
 import { RESULT_SECTIONS, numberLabel, percentLabel, resultFigures, type ResultSection } from '@/screens/shared/result-format';
 
-import { TopicPerformanceList, WeakTopicsSection } from '@/screens/shared/topic-performance';
+import { TopicPerformanceList } from '@/screens/shared/topic-performance';
+import { TestTopicsCard } from '@/features/quest-ai/test-topics-card';
 import { QuestionView } from '@/screens/student/question-view';
 import { clock, resultTone, spokenDuration, subjectIcon, whenLabel } from '@/screens/student/test-format';
 import type { TestAccess, TestSummary } from '@/services/school-api';
@@ -1344,9 +1345,10 @@ function Review({
         {section === 'topics' && result ? (
           analytics ? (
             <>
+              {/* Quest AI: Weak / Getting there / Strong, each with what to study next. */}
+              <TestTopicsCard testId={test.id} />
               <SectionTitle title="Topic performance" />
               <TopicPerformanceList topics={analytics.topics} audience="student" />
-              <WeakTopicsSection weak={analytics.weakTopics} audience="student" />
             </>
           ) : (
             <Notice tone="info" title="Topic performance isn't available" text="Your topic-wise results could not be loaded. Close this and open the result again." />

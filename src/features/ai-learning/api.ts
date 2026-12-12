@@ -1,4 +1,4 @@
-import { api, ApiError } from '@/services/api-client';
+import { api, ApiError, apiWithStatus } from '@/services/api-client';
 import { localLearningDemo } from './config';
 
 export type LearningState = 'strong' | 'developing' | 'weak' | 'not studied' | 'needs diagnosis';
@@ -77,8 +77,58 @@ export type ExplanationSection = { title: string; kind: ExplanationSectionKind; 
  * grounded: built on a confirmed textbook section (named by source); otherwise a general explanation. Older servers send neither flag nor a missing source.
  * sections: the explanation laid out in headed parts; older servers send only text.
  */
-export type Explanation = { mode: ExplainMode; text: string; sections?: ExplanationSection[]; notice: string; generated: true; grounded?: boolean; source?: { standard: string; subject: string; chapter: string; chapterNumber: string; topic: string; topicNumber: string; subtopic?: string } };
-// Longer than the server's own generation limit (5 minutes on a CPU-only model), so the
-// server, not the phone, decides when an explanation has failed.
-export const labExplain = (studentId: string, cell: string, mode: ExplainMode, signal?: AbortSignal) =>
-  labCall<Explanation>(`students/${studentId}/explain`, { method: 'POST', body: { cell, mode }, signal, timeoutMs: 330_000 });
+export type Explanation = { mode: ExplainMode; text: string; sections?: ExplanationSection[]; notice: string; generated: true; grounded?: boolean; source?: { standard: string; subject: string; chapter: string; chapterNumber: string; topic: string; topicNumber: string; subtopic?: string }; contentId?: string };
+
+/** The server took the request and is preparing it in the background (Quest AI). position: place in line, 0 while it is being written. */
+export type Preparing = { status: 'preparing'; jobId: string; position: number | null };
+type JobStatus<T> = { status: 'ready'; explanation: T } | Preparing | { status: 'failed' };
+
+export const POLL_MS = 3000;
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new ApiError(0, 'Cancelled.')); }, { once: true });
+  });
+
+/** Polls a queued explanation every 3 s until it is ready (or failed), reporting its place in line. */
+export async function waitForJob<T>(jobId: string, position: number | null, signal?: AbortSignal, onWaiting?: (position: number | null) => void): Promise<T> {
+  onWaiting?.(position);
+  for (;;) {
+    await sleep(POLL_MS, signal);
+    const s = await api<JobStatus<T>>(`/ai-learning/jobs/${encodeURIComponent(jobId)}`, { signal });
+    if (s.status === 'ready') return s.explanation;
+    if (s.status === 'failed') throw new ApiError(503, "We couldn't write this explanation just now. Try again later, or use your class notes.");
+    onWaiting?.(s.position);
+  }
+}
+
+/**
+ * A topic's explanation. A signed-in student's request asks the server not to wait on the model
+ * (Prefer: respond-async): a stored one comes at once, a new one is queued and polled. level: this
+ * topic's level from a test, used by the server only while the student's overall level isn't known.
+ * Synthetic demo profiles keep the older single request, which waits (longer than the server's own
+ * five-minute generation limit, so the server decides when it has failed).
+ */
+export async function labExplain(studentId: string, cell: string, mode: ExplainMode, signal?: AbortSignal, opts: { level?: string | null; onWaiting?: (position: number | null) => void } = {}): Promise<Explanation> {
+  if (studentId !== 'me') return labCall<Explanation>(`students/${studentId}/explain`, { method: 'POST', body: { cell, mode }, signal, timeoutMs: 330_000 });
+  const first = await apiWithStatus<Explanation | Preparing>('/ai-learning/me/explain', {
+    method: 'POST',
+    body: { cell, mode, ...(opts.level ? { level: opts.level } : {}) },
+    headers: { Prefer: 'respond-async' },
+    signal,
+    timeoutMs: 330_000,
+  });
+  if (first.status !== 202) return first.data as Explanation;
+  const accepted = first.data as Preparing;
+  return waitForJob<Explanation>(accepted.jobId, accepted.position, signal, opts.onWaiting);
+}
+
+/** Helpful or not, on any AI text (Quest AI quality loop). One vote per person; a new one replaces it. */
+export type FeedbackKind = 'topic' | 'question' | 'teacher';
+export type FeedbackReason = 'wrong' | 'confusing' | 'too-long' | 'too-basic' | 'off-topic' | 'other';
+export const sendFeedback = (contentId: string, kind: FeedbackKind, helpful: boolean, reason: FeedbackReason | null = null) =>
+  api<{ ok: true }>('/ai-learning/feedback', { method: 'POST', body: { contentId, kind, helpful, reason } });
+
+/** A teacher hides a bad AI text: it is gone for every student at once and a new one is made. */
+export const hideContent = (contentId: string, kind: FeedbackKind, extra: { reason?: string; testId?: string; index?: number } = {}) =>
+  api<{ hidden: true; requeued: boolean }>(`/ai-learning/content/${encodeURIComponent(contentId)}/hide`, { method: 'POST', body: { kind, ...extra } });
