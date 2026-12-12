@@ -1,7 +1,7 @@
 import { AWAY_LIMIT_MS } from '../src/screens/student/exam-guard.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createExamVisibility, decodeVisibility, reopenVisibility, VISIBILITY_GRACE_MS } from '../src/screens/student/exam-visibility.ts';
+import { createExamVisibility, decodeVisibility, HEARD_WITHIN_MS, HEARTBEAT_MS, HEARTBEAT_RETRY_MS, reopenVisibility, VISIBILITY_GRACE_MS } from '../src/screens/student/exam-visibility.ts';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 function harness() {
@@ -107,4 +107,21 @@ test('focus regained while suspended stays blocked, then a teacher resume clears
   assert.equal(h.packets.at(-1).resumeVersion, 1);
   assert.equal(h.packets.at(-1).interruptions.length, 0);
   assert.equal(h.blocked.at(-1), false); h.controller.dispose();
+});
+
+test('heartbeats every 10 s while they get through, every 2 s after a failure; the status poll skips while heard', async () => {
+  const h = harness(); await h.controller.flush();
+  assert.equal(HEARTBEAT_MS, 10_000); assert.equal(HEARTBEAT_RETRY_MS, 2_000);
+  const sent = () => h.packets.length;
+  const tick = async ms => { h.advance(ms); await h.controller.tick(); await settle(); };
+  assert.equal(h.controller.heardRecently(), true);
+  await tick(2000); await tick(2000); await tick(2000); await tick(2000); assert.equal(sent(), 1, 'nothing due before 10 s');
+  await tick(2000); assert.equal(sent(), 2, 'one at 10 s');
+  h.online(false); await tick(10000); assert.equal(sent(), 3); assert.equal(h.blocked.at(-1), true);
+  await tick(2000); assert.equal(sent(), 4, 'a failed heartbeat is retried at the next tick');
+  h.advance(HEARD_WITHIN_MS - 12000); assert.equal(h.controller.heardRecently(), false, 'status polls resume when heartbeats stop being answered');
+  h.online(true); await tick(2000); assert.equal(sent(), 5); assert.equal(h.blocked.at(-1), false, 'unblocked by the retry');
+  assert.equal(h.controller.heardRecently(), true);
+  await tick(2000); assert.equal(sent(), 5, 'back to every 10 s');
+  h.controller.dispose();
 });

@@ -1,6 +1,15 @@
 // Pure visibility state and durable outbox, independent of React/native APIs.
 export const VISIBILITY_GRACE_MS = 10_000;
-export const HEARTBEAT_MS = 2_000;
+/**
+ * A heartbeat this often while they get through (every 2 s before 2026-12: at
+ * 1,000 students that alone was 500 requests a second). Leaving the app doesn't
+ * wait for it: losing focus reports at once, judged on the phone's own times.
+ */
+export const HEARTBEAT_MS = 10_000;
+/** After a heartbeat fails the exam is blocked, so the next try comes this soon. */
+export const HEARTBEAT_RETRY_MS = 2_000;
+/** A heartbeat answered this recently carried the attempt's state: the status poll can skip. */
+export const HEARD_WITHIN_MS = HEARTBEAT_MS + 5_000;
 export type VisibilityReason = 'app-background' | 'app-inactive' | 'focus-loss' | 'screen-focus-loss' | 'split-screen';
 export type Interruption = { id: string; reason: VisibilityReason; startedAt: string; returnedAt?: string | null };
 export type VisibilityRecord = { startedAt: string; resumeVersion: number; clientId: string; sequence: number; clockSkew: number; pending: Interruption[]; open: Interruption | null };
@@ -39,7 +48,10 @@ export function createExamVisibility<T extends VisibilityStatus>({ startedAt, re
   let flight: Promise<void> | null = null;
   let dirty = false;
   let change = 0;
-  const snapshot = () => ({ ...record, pending: record.pending.map(i => ({ ...i })), open: record.open ? { ...record.open } : null });
+  let sentAt = -Infinity;
+  let heardAt = -Infinity;
+  let failed = false;
+  const snapshot = () =>({ ...record, pending: record.pending.map(i => ({ ...i })), open: record.open ? { ...record.open } : null });
   const store = () => { record.clockSkew = clockSkew(); persist(snapshot()); };
   const block = () => { permitted = false; onBlocked(true); };
   store();
@@ -61,8 +73,9 @@ export function createExamVisibility<T extends VisibilityStatus>({ startedAt, re
     const version = change;
     const packet: VisibilityPacket = { clientId: record.clientId, sequence: ++record.sequence, resumeVersion: record.resumeVersion,
       visible: sources.size === 0, observedAt: new Date(now()).toISOString(), interruptions: [...record.pending, ...(record.open ? [record.open] : [])] };
-    store(); dirty = false;
+    store(); dirty = false; sentAt = now();
     flight = send(packet).then(status => {
+      heardAt = now(); failed = false;
       if (stopped) return;
       accept(status); onStatus(status);
       if ((status.resumeVersion ?? 0) !== packet.resumeVersion) return;
@@ -70,7 +83,7 @@ export function createExamVisibility<T extends VisibilityStatus>({ startedAt, re
       record.pending = record.pending.filter(i => !acknowledged.has(i.id));
       store();
       if (status.state === 'in-progress' && status.visibilityVerified && sources.size === 0 && version === change) { permitted = true; onBlocked(false); }
-    }).catch(() => { block(); }).finally(() => {
+    }).catch(() => { failed = true; block(); }).finally(() => {
       flight = null;
       if (dirty && !stopped && !terminal) void flush();
     });
@@ -79,6 +92,10 @@ export function createExamVisibility<T extends VisibilityStatus>({ startedAt, re
 
   return {
     flush, accept,
+    /** Called every HEARTBEAT_RETRY_MS: a heartbeat when one is due, or at once after a failed one. */
+    tick: () => (failed || now() - sentAt >= HEARTBEAT_MS ? flush() : Promise.resolve()),
+    /** Whether a heartbeat answer came within HEARD_WITHIN_MS (it carried the attempt's state). */
+    heardRecently: () => now() - heardAt < HEARD_WITHIN_MS,
     verify() { block(); return flush(); },
     canAnswer: () => permitted && !terminal && !stopped && sources.size === 0,
     lose(source: string, reason: VisibilityReason) {

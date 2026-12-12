@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { createExamVisibility, HEARTBEAT_MS } from './exam-visibility';
+import { createExamVisibility, HEARTBEAT_RETRY_MS } from './exam-visibility';
 import { trackAppBackground } from './exam-app-state';
 import { loadVisibility, saveVisibility } from '@/services/attempt-store';
 import { studentApi, type Attempt, type TestQuestion } from '@/services/student-api';
@@ -26,7 +26,8 @@ export function useExamVisibility({ userId, testId, attempt, skew, onStatus, onL
     });
     controller.current = tracker;
     const background = trackAppBackground(AppState, tracker);
-    const timer = setInterval(() => { background.sync(); void tracker.flush(); }, HEARTBEAT_MS);
+    // A heartbeat every HEARTBEAT_MS, and sooner after a failed one (see tick).
+    const timer = setInterval(() => { background.sync(); void tracker.tick(); }, HEARTBEAT_RETRY_MS);
     void tracker.flush();
     return () => {
       tracker.dispose(); controller.current = null;
@@ -42,5 +43,6 @@ export function useExamVisibility({ userId, testId, attempt, skew, onStatus, onL
   }, [attemptState, resumeVersion]);
   const visible = useCallback(() => controller.current?.visible() ?? false, []);
   const canAnswer = useCallback(() => controller.current?.canAnswer() ?? false, []);
-  return { blocked, visible, canAnswer };
+  const heardRecently = useCallback(() => controller.current?.heardRecently() ?? false, []);
+  return { blocked, visible, canAnswer, heardRecently };
 }

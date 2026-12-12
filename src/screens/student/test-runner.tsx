@@ -663,12 +663,14 @@ function Runner({
 
   const split = useMultiWindow(true);
   const splitBlocked = split.inMultiWindow && split.authoritative;
-  const { blocked: visibilityBlocked, visible: isExamVisible, canAnswer: canAnswerExam } = useExamVisibility({ userId: user.id, testId: test.id, attempt,
+  const { blocked: visibilityBlocked, visible: isExamVisible, canAnswer: canAnswerExam, heardRecently } = useExamVisibility({ userId: user.id, testId: test.id, attempt,
     skew: skewRef, onStatus: applyStatus, onLoss: persistDraftNow });
   useEffect(() => {
-    const interval = setInterval(() => { if (isExamVisible()) void refreshStatus(); }, 5000);
+    // While heartbeats are answered their answers carry the attempt's state, so this
+    // poll only runs when they don't (e.g. a paused or ended attempt sends none).
+    const interval = setInterval(() => { if (isExamVisible() && !heardRecently()) void refreshStatus(); }, 5000);
     return () => clearInterval(interval);
-  }, [refreshStatus, isExamVisible]);
+  }, [refreshStatus, isExamVisible, heardRecently]);
   const holdSaving = !restored || suspended || frozen || visibilityBlocked || remaining === 0;
   useEffect(() => {
     if (holdSaving) saverRef.current?.pause();
