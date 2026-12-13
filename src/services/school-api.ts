@@ -148,6 +148,43 @@ export interface TopicPerformance {
 
 export interface WeakTopic extends TopicPerformance {
   recommendation: string;
+  /** For teachers: the topic's AI brief (absent from older servers). */
+  brief?: BriefView | null;
+}
+
+/**
+ * A topic's AI brief, written from the test's own solutions (papers/src/lib/topic-briefs.ts).
+ * Notes sit on this test's question indexes; pending while the server is still writing it.
+ */
+export type BriefView =
+  | {
+      status: 'ready';
+      id: string;
+      concepts: string[];
+      formulas: { latex: string; meaning: string }[];
+      traps: string[];
+      notes: { index: number; note: string }[];
+      /** Teachers only: hidden from this test's students, and how many of them reported it. */
+      hidden?: boolean;
+      reports?: number;
+    }
+  | { status: 'pending' };
+
+/** A test's topics with their briefs, for its teachers to review (GET /tests/:id/briefs). */
+export interface TestBriefs {
+  /** False when the server has no model: no briefs are written. */
+  available: boolean;
+  canEdit: boolean;
+  topics: {
+    key: string;
+    subject: string;
+    chapter: string;
+    topic: string;
+    questions: number;
+    /** Questions the model can read: no figure, an answer key and a written solution. */
+    usable: number;
+    brief: BriefView | { status: 'failed'; id: string } | { status: 'none' };
+  }[];
 }
 
 export type ResultState = 'submitted' | 'auto-submitted' | 'violation';
@@ -331,6 +368,10 @@ export const schoolApi = {
   testBatches: () => api<{ batches: TestBatch[] }>('/tests/batches').then((r) => r.batches),
   testAudience: (batchIds: string[], subject: string, subjects?: string[]) => api<{ students: { id: string; name: string }[] }>('/tests/audience', { method: 'POST', body: { batchIds, subject, subjects } }),
   testAccess: (id: string, studentId: string, action: 'approve' | 'decline' | 'grant' | 'revoke') => api('/tests/' + id + '/access', { method: 'POST', body: { studentId, action } }),
+  /** The test's topics and their AI briefs, to review. */
+  testBriefs: (id: string) => api<TestBriefs>(`/tests/${id}/briefs`),
+  /** Hide a brief from the test's students, show it again, or have it written again. */
+  changeBrief: (id: string, briefId: string, action: 'hide' | 'show' | 'regenerate') => api(`/tests/${id}/briefs/${briefId}`, { method: 'POST', body: { action } }),
   createTest: (input: NewTest) => api<{ test: TestSummary }>('/tests', { method: 'POST', body: input }).then((r) => r.test),
   /** Edits an upcoming test that nobody has started, or closes an open one early with { closeNow: true }. */
   updateTest: (id: string, input: Partial<Omit<NewTest, 'batchId' | 'subject' | 'standard'>> & { closeNow?: boolean }) =>

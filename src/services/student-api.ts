@@ -4,7 +4,7 @@ import type { SavedAnswer } from '@/screens/student/answer-sync';
 import { api, ApiError } from '@/services/api-client';
 import { withEngagement, type EngagementField } from '@/services/engagement-api';
 import type { Program, SchoolStandard, SchoolSubject, Track } from '@/constants/school';
-import type { TestSummary, TimetableEntry, TopicPerformance, WeakTopic } from '@/services/school-api';
+import type { BriefView, TestSummary, TimetableEntry, TopicPerformance, WeakTopic } from '@/services/school-api';
 import type { Batch, Coverage } from '@/services/tuition-api';
 import { practiceQuery, type PracticeNode, type PracticeStatus } from '@/screens/student/topic-practice';
 
@@ -88,6 +88,25 @@ export interface TestAnalytics {
   negativeDeducted: number;
   topics: TopicPerformance[];
   weakTopics: WeakTopic[];
+  /** Weak topics and topics left wholly unanswered, with what to go back to (absent from older servers). */
+  help?: { weak: TopicHelp[]; skipped: TopicHelp[] };
+}
+
+/** A topic to go back to after a test (papers/src/lib/test-results.ts topicHelp). */
+export interface TopicHelp {
+  subject: string;
+  /** "11th", "12th", or "" when the questions don't say. */
+  standard: string;
+  chapter: string;
+  topic: string;
+  label: string;
+  /** Question indexes in this test: answered wrong, and left unanswered. */
+  wrong: number[];
+  skipped: number[];
+  /** Every released test and practice answer on the topic, this test included; null when there are none. */
+  overall: { answered: number; correct: number; accuracy: number; level: Level } | null;
+  /** The topic's AI brief; null when it has none (absent from older servers). */
+  brief?: BriefView | null;
 }
 
 export interface RoadmapChapter {
@@ -412,6 +431,8 @@ export const studentApi = {
   tests: () => api<{ tests: StudentTest[] }>('/tests?upcoming=1').then((r) => r.tests),
   /** `analytics` is null (or missing from older servers) until the test has closed and the student has submitted. */
   test: (id: string) => api<{ test: TestSummary; access?: import('./school-api').TestAccess; attempt: Attempt | null; questions: TestQuestion[]; analytics?: TestAnalytics | null }>(`/tests/${id}`),
+  /** Tells the teacher a topic note of this test is wrong or unclear (counted once). */
+  reportBrief: (id: string, briefId: string) => api(`/tests/${id}/briefs/${briefId}/report`, { method: 'POST' }),
   requestTestAccess: (id: string) => api('/tests/' + id + '/access', { method: 'POST', body: { action: 'request' } }),
   reportVisibility: (id: string, body: VisibilityPacket) => api<{ attempt: Attempt; questions?: TestQuestion[] }>(`/tests/${id}/visibility`, { method: 'POST', body }),
   attemptStatus: (id: string) => api<{ attempt: Attempt | null; questions?: TestQuestion[] }>(`/tests/${id}/status`),

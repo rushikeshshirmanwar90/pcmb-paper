@@ -2,7 +2,7 @@
 // (tests/test-results.test.mjs). The server decides every figure (papers/src/lib/test-results.ts);
 // nothing here marks an answer or works out a rank. Type imports only.
 import type { QuestionOutcome, QuestionStatistic, RankingRow, TestResults, TopicLevel, TopicPerformance } from '../../services/school-api';
-import type { TestAnalytics } from '../../services/student-api';
+import type { TestAnalytics, TopicHelp } from '../../services/student-api';
 
 /** The server's rule for calling a topic weak or strong (papers/src/lib/test-results.ts), repeated here only to explain it. */
 export const MIN_TOPIC_QUESTIONS = 2;
@@ -195,6 +195,37 @@ export function notEnoughReason(audience: 'batch' | 'student'): string {
 /** A weak topic's evidence: "Accuracy: 38% · Correct: 5/13 attempted". */
 export const weakEvidence = (t: Pick<TopicPerformance, 'accuracy' | 'correct' | 'attempted'>) =>
   `Accuracy: ${percentLabel(t.accuracy)} · Correct: ${t.correct}/${t.attempted} attempted`;
+
+/** What this test showed on a topic to go back to: "In this test: 2 wrong, 1 unanswered". */
+export function helpEvidence(t: Pick<TopicHelp, 'wrong' | 'skipped'>): string {
+  const parts = [t.wrong.length ? `${t.wrong.length} wrong` : '', t.skipped.length ? `${t.skipped.length} unanswered` : ''].filter(Boolean);
+  return `In this test: ${parts.length ? parts.join(', ') : 'nothing missed'}`;
+}
+
+/** Said under every AI brief: where it came from and that it can be wrong. */
+export const BRIEF_NOTICE = 'Written by AI from this test’s solutions. It may contain mistakes; check with your teacher.';
+
+/**
+ * Whether a brief's formula is maths to typeset, or words the model wrote instead ("moles = mass / molar mass"),
+ * which as maths would run together in italics. Words are three or more letters outside LaTeX commands.
+ */
+export function isMathFormula(latex: string): boolean {
+  return !/[a-zA-Z]{3,}/.test(latex.replace(/\\text\{[^}]*\}/g, '').replace(/\\[a-zA-Z]+/g, ''));
+}
+
+/** Each missed question's AI note, by question index, from the topics' briefs. */
+export function notesByQuestion(topics: Pick<TopicHelp, 'brief'>[]): Map<number, string> {
+  const notes = new Map<number, string>();
+  for (const t of topics) if (t.brief?.status === 'ready') for (const n of t.brief.notes) if (!notes.has(n.index)) notes.set(n.index, n.note);
+  return notes;
+}
+
+/** The student's record on the topic across every released test and practice, so one test isn't read as the whole story. */
+export function overallLine(t: Pick<TopicHelp, 'overall'>): string {
+  if (!t.overall) return 'No other answers on this topic yet.';
+  const { accuracy, answered, level } = t.overall;
+  return `Overall: ${percentLabel(accuracy)} of ${answered} answer${answered === 1 ? '' : 's'} · ${LEVEL_WORDS[level].label}`;
+}
 
 // ─── A student's own figures ───────────────────────────────────────────────
 

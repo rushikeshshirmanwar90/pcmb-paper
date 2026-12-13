@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  BRIEF_NOTICE,
   OUTCOME_WORDS,
   RANK_FILTERS,
   RESULT_SECTIONS,
@@ -14,11 +15,15 @@ import {
   filterNotAttempted,
   filterRankings,
   groupTopics,
+  helpEvidence,
+  isMathFormula,
   marksLabel,
   matchesName,
   namesLabel,
   notEnoughReason,
+  notesByQuestion,
   numberLabel,
+  overallLine,
   percentLabel,
   questionCounts,
   questionHeading,
@@ -200,6 +205,24 @@ describe('topics', () => {
   test('the minimum-sample rule is explained, for a batch and for one student', () => {
     assert.match(notEnoughReason('batch'), /2 of its questions.*5 answers/);
     assert.match(notEnoughReason('student'), /2 of its questions.*2 answers/);
+  });
+  test('topic help: what this test showed, and the overall record beside it', () => {
+    assert.equal(helpEvidence({ wrong: [0, 1], skipped: [2] }), 'In this test: 2 wrong, 1 unanswered');
+    assert.equal(helpEvidence({ wrong: [], skipped: [3, 4] }), 'In this test: 2 unanswered');
+    assert.equal(helpEvidence({ wrong: [5], skipped: [] }), 'In this test: 1 wrong');
+    assert.equal(overallLine({ overall: { answered: 10, correct: 6, accuracy: 60, level: 'average' } }), 'Overall: 60% of 10 answers · Average');
+    assert.equal(overallLine({ overall: { answered: 1, correct: 0, accuracy: 0, level: 'not-enough' } }), 'Overall: 0% of 1 answer · Not enough data');
+    assert.equal(overallLine({ overall: null }), 'No other answers on this topic yet.');
+  });
+  test('brief notes by question: ready briefs only, the first note for a question wins', () => {
+    const ready = (notes) => ({ brief: { status: 'ready', concepts: ['c'], formulas: [], traps: [], notes } });
+    const notes = notesByQuestion([ready([{ index: 1, note: 'u = 0 at rest' }, { index: 4, note: 'units' }]), { brief: { status: 'pending' } }, { brief: null }, {}, ready([{ index: 1, note: 'later' }])]);
+    assert.deepEqual([...notes.entries()], [[1, 'u = 0 at rest'], [4, 'units']]);
+    assert.match(BRIEF_NOTICE, /AI.*mistakes/);
+  });
+  test('a brief formula is typeset only when it is maths, not words', () => {
+    for (const f of ['v = u + at', 's_n = u + \\frac{a}{2}(2n-1)', 'n = \\frac{m}{M}', 'E = h\\nu', 'n = \\frac{N}{N_A}', 'V = n \\times 22.4\\,\\text{L}']) assert.equal(isMathFormula(f), true, f);
+    for (const f of ['moles = mass / molar mass', 'volume = moles times 22.4 liters']) assert.equal(isMathFormula(f), false, f);
   });
 });
 

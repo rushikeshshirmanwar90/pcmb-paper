@@ -36,9 +36,9 @@ import { answeredIn, buildSections, landingFor, sectionOf, stepFrom, walkOrder, 
 import { createAnswerSaver, type AnswerSaver, type SaveState } from '@/screens/student/answer-saver';
 import { mergeSavedAnswers, restorableAnswers, type SavedAnswer } from '@/screens/student/answer-sync';
 import { ApiError } from '@/services/api-client';
-import { RESULT_SECTIONS, numberLabel, percentLabel, resultFigures, type ResultSection } from '@/screens/shared/result-format';
+import { RESULT_SECTIONS, notesByQuestion, numberLabel, percentLabel, resultFigures, type ResultSection } from '@/screens/shared/result-format';
 
-import { TopicPerformanceList, WeakTopicsSection } from '@/screens/shared/topic-performance';
+import { TopicHelpSection, TopicPerformanceList, WeakTopicsSection } from '@/screens/shared/topic-performance';
 import { QuestionView } from '@/screens/student/question-view';
 import { clock, resultTone, spokenDuration, subjectIcon, whenLabel } from '@/screens/student/test-format';
 import type { TestAccess, TestSummary } from '@/services/school-api';
@@ -1279,6 +1279,9 @@ function Review({
   const owlLook = useLook().owl;
   const [filter, setFilter] = useState<Filter>('all');
   const [section, setSection] = useState<ResultSection>('overview');
+  // A topic's missed questions, opened from its card under Topics; cleared by any other choice.
+  const [focus, setFocus] = useState<{ label: string; indexes: number[] } | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const result = attempt?.result;
 
   const rows = questions.map((q, position) => {
@@ -1286,7 +1289,22 @@ function Review({
     return { q, position, answer, selected: answer?.selected ?? null, outcome: attempt ? outcomeOf(q, answer) : null };
   });
   const count = (o: Outcome) => rows.filter((r) => r.outcome === o).length;
-  const shown = filter === 'all' ? rows : rows.filter((r) => r.outcome === filter);
+  // The briefs' one-line notes, shown on the questions the student missed.
+  const notes = useMemo(() => notesByQuestion([...(analytics?.help?.weak ?? []), ...(analytics?.help?.skipped ?? [])]), [analytics]);
+  const shown = focus ? rows.filter((r) => focus.indexes.includes(r.q.index)) : filter === 'all' ? rows : rows.filter((r) => r.outcome === filter);
+  const chooseSection = (s: ResultSection) => {
+    setFocus(null);
+    setSection(s);
+  };
+  const chooseFilter = (f: Filter) => {
+    setFocus(null);
+    setFilter(f);
+  };
+  const reviewTopic = (t: { label: string; wrong: number[]; skipped: number[] }) => {
+    setFocus({ label: t.label, indexes: [...t.wrong, ...t.skipped] });
+    setSection('questions');
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
 
   // Until the test closes the server sends only the submission time: confirm it, show nothing about marks or answers.
   if (attempt && typeof result?.score !== 'number') {
@@ -1296,7 +1314,7 @@ function Review({
   return (
     <View style={styles.flex}>
       <Header title="Results" onClose={onClose} />
-      <ScrollView contentContainerStyle={[styles.body, column]}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, column]}>
         {owlLook && attempt ? (
           <ResultOwl testId={test.id} justSubmitted={justSubmitted} ended={attempt.endedReason === 'violation'} percent={result ? resultFigures(test, result, analytics).percentage : null} waiting={false} />
         ) : null}
@@ -1324,7 +1342,7 @@ function Review({
 
         {result ? (
           <>
-            <Chips label="Result sections" choices={SECTION_KEYS} selected={section} onChange={setSection} labels={SECTION_LABELS} />
+            <Chips label="Result sections" choices={SECTION_KEYS} selected={section} onChange={chooseSection} labels={SECTION_LABELS} />
             {section === 'overview' ? (
               <>
                 <ScoreCard test={test} result={result} analytics={analytics} />
@@ -1346,7 +1364,7 @@ function Review({
             <>
               <SectionTitle title="Topic performance" />
               <TopicPerformanceList topics={analytics.topics} audience="student" />
-              <WeakTopicsSection weak={analytics.weakTopics} audience="student" />
+              {analytics.help ? <TopicHelpSection help={analytics.help} onReview={reviewTopic} onReport={(briefId) => studentApi.reportBrief(test.id, briefId)} /> : <WeakTopicsSection weak={analytics.weakTopics} audience="student" />}
             </>
           ) : (
             <Notice tone="info" title="Topic performance isn't available" text="Your topic-wise results could not be loaded. Close this and open the result again." />
@@ -1354,11 +1372,16 @@ function Review({
         ) : null}
 
         {section === 'questions' || !result ? <SectionTitle title="Question review" /> : null}
-        {(section === 'questions' || !result) && attempt ? (
+        {section === 'questions' && focus ? (
+          <>
+            <Notice tone="info" icon={{ ios: 'scope', android: 'my_location' }} title={`Your ${focus.label} questions`} text="The ones you got wrong or left unanswered, with their solutions." />
+            <Button size="sm" variant="ghost" label="Show all questions" onPress={() => setFocus(null)} />
+          </>
+        ) : (section === 'questions' || !result) && attempt ? (
           <Segmented
             label="Show answers"
             value={filter}
-            onChange={setFilter}
+            onChange={chooseFilter}
             options={[
               { value: 'all', label: 'All', count: rows.length },
               { value: 'wrong', label: 'Incorrect', count: count('wrong') },
@@ -1370,14 +1393,20 @@ function Review({
         {section !== 'questions' && result ? null : shown.length ? (
           shown.map(({ q, position, selected, outcome, answer }) => (
             // Keyed by the filter too, so solutions open or close to suit it.
-            <Card key={`${filter}-${q.index}`} style={styles.answerCard}>
+            <Card key={`${focus ? `topic:${focus.label}` : filter}-${q.index}`} style={styles.answerCard}>
               <View style={styles.answerTop}>
                 <Text style={[styles.qMetaText, { color: palette.foreground }]} numberOfLines={1}>
                   Q{position + 1} · {q.chapter || q.subject}
                 </Text>
                 {outcome ? <OutcomeBadge outcome={outcome} test={test} /> : null}
               </View>
-              <QuestionView question={q} selected={selected} reveal solutionOpen={filter !== 'all'} answerCorrect={answer?.correct ?? null} />
+              {(outcome === 'wrong' || outcome === 'skipped') && notes.has(q.index) ? (
+                <Text style={[styles.aiNote, { color: palette.foreground, backgroundColor: palette.muted }]} accessibilityLabel={`AI note: ${notes.get(q.index)}`}>
+                  <Text style={{ fontFamily: face.heavy }}>Where it goes wrong (AI): </Text>
+                  {notes.get(q.index)}
+                </Text>
+              ) : null}
+              <QuestionView question={q} selected={selected} reveal solutionOpen={!!focus || filter !== 'all'} answerCorrect={answer?.correct ?? null} />
             </Card>
           ))
         ) : (
@@ -1573,4 +1602,5 @@ const styles = StyleSheet.create({
   divider: { height: shape.divider },
   answerCard: { gap: 12 },
   answerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  aiNote: { fontSize: 14, lineHeight: 20, padding: 10, borderRadius: 10 },
 });

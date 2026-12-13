@@ -1,7 +1,7 @@
 import { AttemptControls } from '@/screens/teacher/attempt-controls';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused, type Href } from 'expo-router';
 import { Badge, Button, Card, DetailSheet, DetailRow, EmptyView, ErrorText, ErrorView, Icon, ListRow, Muted, Notice, SectionTitle, SkeletonCards, SkeletonGroup, SkeletonLine, SkeletonRows, useLoad, usePalette } from '@/components/kit';
 import { confirmAction } from '@/components/account-section';
 import { StackScreen, useGoBack } from '@/components/stack-screen';
@@ -119,6 +119,7 @@ function TeacherTestPage({ testId }: { testId: string }) {
             </View>)}
           </Card> : <EmptyView icon={{ ios: 'person.2', android: 'groups' }} title={query ? 'No students found' : `No students in ${selectedGroup.label.toLowerCase()}`} text={query ? 'Try another name.' : 'This list updates as students start, submit or receive access.'} />}
         </> : null}
+        <Button label="Topic notes (AI)" variant="secondary" icon={{ ios: 'sparkles', android: 'auto_awesome' }} onPress={() => router.push(`/test-briefs/${encodeURIComponent(testId)}` as Href)} />
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: detailsOpen }} onPress={() => setDetailsOpen(v => !v)} style={styles.detailsTrigger}>
           <Text style={[styles.detailsLabel, { color: palette.foreground }]}>Schedule and marking</Text>
           <Icon name={detailsOpen ? { ios: 'chevron.up', android: 'expand_less' } : { ios: 'chevron.down', android: 'expand_more' }} color={palette.mutedForeground} size={20} />
