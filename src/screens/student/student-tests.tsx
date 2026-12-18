@@ -23,6 +23,7 @@ import {
 import { RequestTestAccessButton } from '@/screens/student/test-access';
 import { testAccessLabel } from '@/screens/student/test-format';
 import { TestRunner } from '@/screens/student/test-runner';
+import { takeTestRequest, useTestRequest } from '@/screens/student/tests-nav';
 import { dayLabel } from '@/services/school-api';
 import { studentApi } from '@/services/student-api';
 import { face } from '@/design/type';
@@ -48,6 +49,16 @@ export function StudentTestsScreen() {
   const { data, error, loading, refreshing, refresh, reload } = useLoad(() => studentApi.tests(), [version]);
   const [openId, setOpenId] = useState<string | null>(null);
   const { goToTab } = useTabNavigation();
+  // A tapped test notification: open that test (its start page if unfinished; it never starts by itself).
+  const requested = useTestRequest();
+  const [seenRequest, setSeenRequest] = useState(0);
+  if (requested && requested.id !== seenRequest) {
+    setSeenRequest(requested.id);
+    setOpenId(requested.testId);
+  }
+  useEffect(() => {
+    if (requested) takeTestRequest(); // handed over: a later visit to this tab doesn't open it again
+  }, [requested]);
 
   const tests: ListedTest[] = data ?? [];
   const restricted = tests.filter(t => t.access && !t.access.allowed);

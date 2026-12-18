@@ -45,6 +45,7 @@ function harness({ demo = false, segment = 'index', status = 'ready', user = { i
     '@/navigation/role-tabs': { tabsFor: () => [] },
     '@/services/notifications': { onNotificationTap: () => () => {} },
     '@/screens/tuition/people-nav': { showStudents() {} },
+    '@/screens/student/tests-nav': { openTestFromNotification() {} },
     '@/screens/join-tuition-screen': { JoinTuitionScreen: tag('JoinTuitionScreen') },
     '@/screens/verify-email-screen': { VerifyEmailScreen: tag('VerifyEmailScreen') },
     '@/screens/force-password-change': { ForcePasswordChangeScreen: tag('ForcePasswordChangeScreen') },

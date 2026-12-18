@@ -17,6 +17,7 @@ import { useTabBarHeight } from '@/hooks/use-tab-bar-height';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { tabsFor } from '@/navigation/role-tabs';
 import { onNotificationTap } from '@/services/notifications';
+import { openTestFromNotification } from '@/screens/student/tests-nav';
 import { showStudents } from '@/screens/tuition/people-nav';
 import { JoinTuitionScreen } from '@/screens/join-tuition-screen';
 import { VerifyEmailScreen } from '@/screens/verify-email-screen';
@@ -30,8 +31,9 @@ function NotificationTaps() {
   const { goToTab } = useTabNavigation();
   useEffect(
     () =>
-      onNotificationTap(({ tab, showStudents: students }) => {
+      onNotificationTap(({ tab, showStudents: students, testId }) => {
         if (students) showStudents();
+        if (testId) openTestFromNotification(testId);
         goToTab(tab);
       }),
     [goToTab],
