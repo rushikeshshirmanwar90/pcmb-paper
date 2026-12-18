@@ -27,6 +27,7 @@ import {
 } from '@/screens/shared/result-format';
 import { TopicPerformanceList, WeakTopicsSection } from '@/screens/shared/topic-performance';
 import { ClassTopicsSection } from '@/features/quest-ai/class-topics';
+import { QuestionExplanationPanel } from '@/features/quest-ai/question-explanation';
 import { QuestionView } from '@/screens/student/question-view';
 import { StudentPerformanceSheet } from '@/screens/teacher/student-performance-sheet';
 import { STATE_WORDS } from '@/screens/teacher/test-monitor';
@@ -49,7 +50,7 @@ export function TestResultsSection({ test, questions }: { test: TestSummary; que
     <>
       <Summary data={data} test={test} />
       <Rankings data={data} test={test} onOpen={setStudentId} />
-      <QuestionAnalysis data={data} questions={questions} />
+      <QuestionAnalysis testId={test.id} data={data} questions={questions} />
       <SectionTitle title="Topic performance" />
       {data.summary.attempted ? <TopicPerformanceList topics={data.topics} audience="batch" /> : <Muted>Topic performance shows once students have submitted.</Muted>}
       {data.summary.attempted ? <WeakTopicsSection weak={data.weakTopics} audience="batch" /> : null}
@@ -200,7 +201,7 @@ function Empty({ all, searching, filter }: { all: boolean; searching: boolean; f
   );
 }
 
-function QuestionAnalysis({ data, questions }: { data: TestResults; questions: TestQuestionCopy[] }) {
+function QuestionAnalysis({ testId, data, questions }: { testId: string; data: TestResults; questions: TestQuestionCopy[] }) {
   const [view, setView] = useState<QuestionViewKind>('all');
   const shown = questionsForView(data, view);
   return (
@@ -212,7 +213,7 @@ function QuestionAnalysis({ data, questions }: { data: TestResults; questions: T
         <>
           <Chips choices={QUESTION_VIEWS} selected={view} onChange={setView} labels={QUESTION_VIEW_LABELS} label="Show questions" />
           {shown.length ? (
-            shown.map((q) => <QuestionCard key={q.index} stat={q} copy={questions[q.index]} />)
+            shown.map((q) => <QuestionCard key={q.index} testId={testId} stat={q} copy={questions[q.index]} />)
           ) : (
             <Card>
               <EmptyView icon={{ ios: 'checkmark.seal', android: 'verified' }} title="None to show" text="No question fits this view for this test." />
@@ -225,7 +226,7 @@ function QuestionAnalysis({ data, questions }: { data: TestResults; questions: T
   );
 }
 
-function QuestionCard({ stat: q, copy }: { stat: QuestionStatistic; copy: TestQuestionCopy | undefined }) {
+function QuestionCard({ testId, stat: q, copy }: { testId: string; stat: QuestionStatistic; copy: TestQuestionCopy | undefined }) {
   const palette = usePalette();
   const [open, setOpen] = useState(false);
   const most = Math.max(1, ...Object.values(q.options ?? {}));
@@ -272,6 +273,8 @@ function QuestionCard({ stat: q, copy }: { stat: QuestionStatistic; copy: TestQu
             <Text style={[styles.toggleText, { color: palette.primary }]}>{open ? 'Hide question' : 'Show question and solution'}</Text>
           </Pressable>
           {open ? <QuestionView question={{ ...copy, answerType: copy.answerType ?? q.answerType, optionDiagramUrls: { A: [], B: [], C: [], D: [], ...copy.optionDiagramUrls } }} selected={null} reveal solutionOpen /> : <MathText text={copy.questionText} fontSize={13} color={palette.mutedForeground} />}
+          {/* Quest AI: the same explanation students get for this question; a bad one can be hidden. */}
+          {open && q.hasKey && !q.bonus ? <QuestionExplanationPanel testId={testId} index={q.index} label="See the AI explanation students get" canHide /> : null}
         </>
       ) : null}
     </Card>

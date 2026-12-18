@@ -11,6 +11,7 @@ import {
   type OutcomeFilter,
 } from '@/screens/shared/result-format';
 import { TopicPerformanceList, WeakTopicsSection } from '@/screens/shared/topic-performance';
+import { QuestionExplanationPanel } from '@/features/quest-ai/question-explanation';
 import { QuestionView } from '@/screens/student/question-view';
 import { STATE_WORDS } from '@/screens/teacher/test-monitor';
 import { schoolApi, type StudentPerformance, type TestSummary } from '@/services/school-api';
@@ -104,6 +105,8 @@ function Body({ data, test }: { data: StudentPerformance; test: TestSummary }) {
                       solutionOpen
                       answerCorrect={q.status === 'correct' ? true : q.status === 'incorrect' ? false : null}
                     />
+                    {/* Quest AI: what this student is offered for the wrong answer; a bad one can be hidden for everyone. */}
+                    {q.status === 'incorrect' ? <QuestionExplanationPanel testId={test.id} index={q.index} label="See the AI explanation" canHide /> : null}
                   </View>
                 ) : null}
               </View>
