@@ -35,6 +35,8 @@ export interface TestInsights {
   title: string;
   /** background: prepared ahead; on-request: made when asked; off: no AI on this server. */
   ai: 'background' | 'on-request' | 'off';
+  /** They will get a "Your study plan is ready" notification. Older servers don't say: none is promised. */
+  willNotify?: boolean;
   topics: InsightTopic[];
   counts: Record<QuestLevel, number>;
 }
@@ -56,6 +58,18 @@ export interface ClassTopic {
   weakStudents: number;
   questions: { index: number; questionText: string; options: Record<string, string>; correctAnswer: string; chosen: Record<string, number>; skipped: number }[];
   notes: null | ({ status: 'ready'; id: string } & Explanation) | { status: Exclude<Availability, 'ready'> };
+  /** What students are given to read on this topic, from their study plans. Older servers send none. */
+  studentExplanations?: TopicExplanationRef[];
+}
+/** One explanation students are given: jobId opens it once it is written, contentId (then) names it for feedback and Hide. */
+export interface TopicExplanationRef {
+  jobId: string;
+  contentId?: string;
+  level: string | null;
+  mode: 'simpler' | 'example' | 'detailed';
+  /** How many students' study plans point at it. */
+  students: number;
+  status: Availability;
 }
 export interface ClassInsights {
   testId: string;
@@ -71,6 +85,12 @@ export const GROUP_TITLE: Record<QuestLevel, string> = { weak: 'Weak', 'getting-
 export const questApi = {
   testInsights: (testId: string) => api<TestInsights>(`/tests/${testId}/insights`),
   classInsights: (testId: string) => api<ClassInsights>(`/tests/${testId}/insights`),
+  /** A stored topic explanation, as students read it (teachers open it from the class's topics). */
+  async topicExplanation(id: string): Promise<Explanation> {
+    const s = await api<{ status: string; explanation?: Explanation }>(`/ai-learning/jobs/${encodeURIComponent(id)}`);
+    if (s.status !== 'ready' || !s.explanation) throw new Error('This explanation is being written again. Try again later.');
+    return s.explanation;
+  },
   /** A wrong question's explanation; a queued one is polled until ready (onWaiting: place in line). */
   async mistake(testId: string, index: number, signal?: AbortSignal, onWaiting?: (position: number | null) => void): Promise<MistakeAnswer> {
     const path = `/tests/${testId}/questions/${index}/explanation`;
@@ -83,4 +103,4 @@ export const questApi = {
   },
 };
 
-export { learnFromTestHref, scoreLine, testIdFrom } from './links';
+export { explanationName, learnFromTestHref, preparingText, scoreLine, testIdFrom } from './links';

@@ -8,7 +8,7 @@ import type { SchoolSubject } from '@/constants/school';
 import { face } from '@/design/type';
 import { parseNodeId, schoolStandard } from '@/features/syllabus/learning-node';
 import { assessmentHref } from '@/screens/student/practice/practice-place';
-import { GROUP_TITLE, LEVEL_TONE, learnFromTestHref, questApi, scoreLine, type InsightTopic, type QuestLevel, type TestInsights } from './api';
+import { GROUP_TITLE, LEVEL_TONE, learnFromTestHref, preparingText, questApi, scoreLine, type InsightTopic, type QuestLevel, type TestInsights } from './api';
 
 const GROUPS: QuestLevel[] = ['weak', 'getting-there', 'strong', 'not-enough'];
 /** Questions in the re-check of a weak topic (plan §3.2): a pass moves the topic up. */
@@ -43,7 +43,7 @@ function TopicGroups({ data }: { data: TestInsights }) {
       <Text accessibilityRole="header" style={[styles.heading, { color: palette.foreground }]}>
         Your topics from this test
       </Text>
-      {preparing ? <Muted>{"Your explanations are being prepared. We'll send you a notification when your study plan is ready."}</Muted> : null}
+      {preparing ? <Muted>{preparingText(data.willNotify)}</Muted> : null}
       {GROUPS.filter((g) => data.counts[g]).map((g) => (
         <View key={g} style={styles.group}>
           <View style={styles.groupTop}>

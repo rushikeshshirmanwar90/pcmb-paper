@@ -2,7 +2,7 @@
 //   node --experimental-strip-types --test tests/quest-ai-links.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { learnFromTestHref, scoreLine, testIdFrom } from '../src/features/quest-ai/links.ts';
+import { explanationName, learnFromTestHref, preparingText, scoreLine, testIdFrom, voteAfterSave } from '../src/features/quest-ai/links.ts';
 import { assessmentFromParams, assessmentHref } from '../src/screens/student/practice/practice-place.ts';
 
 const cell = JSON.stringify(['unversioned:JEE', 'Physics', '11', 'Motion in a Plane', 'Projectile Motion', '']);
@@ -38,4 +38,27 @@ test('Check again opens a self assessment on the topic with 5 questions', () => 
   // Out of range or junk: no count, the student picks.
   assert.equal(assessmentFromParams({ new: 'Physics', count: '500' }).count, undefined);
   assert.equal(assessmentFromParams({ new: 'Physics', count: 'x' }).count, undefined);
+});
+
+test('a notification is promised only when the server says one will come', () => {
+  assert.match(preparingText(true), /send you a notification/);
+  for (const none of [false, undefined]) assert.doesNotMatch(preparingText(none), /notification/);
+});
+
+test('a stored explanation is named by its style and level', () => {
+  assert.equal(explanationName({ mode: 'simpler', level: 'Foundation' }), 'Simple · Foundation');
+  assert.equal(explanationName({ mode: 'detailed', level: null }), 'In depth · any level');
+});
+
+test('Q1: a "No" counts at once, a reason updates the same vote, and a slow first reply never reopens the reasons', () => {
+  // "No" is tapped: the reasons show at once, before the server has answered.
+  const asking = 'no';
+  // Its save returns: still the reasons.
+  assert.equal(voteAfterSave(asking, { helpful: false, reason: null }), 'no');
+  // A reason is picked and saved: done.
+  assert.equal(voteAfterSave('no', { helpful: false, reason: 'confusing' }), 'sent');
+  // The reason's reply came first, then the slow reply of the plain "No": it must not reopen the reasons.
+  assert.equal(voteAfterSave('sent', { helpful: false, reason: null }), 'sent');
+  // A "Yes" saved is done.
+  assert.equal(voteAfterSave('yes', { helpful: true, reason: null }), 'sent');
 });

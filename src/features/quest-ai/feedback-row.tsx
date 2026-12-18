@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
 import { Icon, usePalette } from '@/components/kit';
 import { confirmAction } from '@/components/confirm-action';
 import { hideContent, sendFeedback, type FeedbackKind, type FeedbackReason } from '@/features/ai-learning/api';
+import { voteAfterSave, type Vote } from './links';
 
 const REASONS: { value: FeedbackReason; label: string }[] = [
   { value: 'wrong', label: 'Something is wrong' },
@@ -13,19 +14,22 @@ const REASONS: { value: FeedbackReason; label: string }[] = [
 ];
 
 /**
- * "Did this help?" under any AI text (Quest AI quality loop). A "no" asks why in one tap. A
+ * "Did this help?" under any AI text (Quest AI quality loop). A "no" counts at once, then asks why in one tap. A
  * teacher also gets Hide: the text is removed for every student and a new one is written.
  */
 export function FeedbackRow({ contentId, kind, canHide = false, hideExtra, onHidden }: { contentId: string; kind: FeedbackKind; canHide?: boolean; hideExtra?: { testId?: string; index?: number }; onHidden?: () => void }) {
   const palette = usePalette();
-  const [vote, setVote] = useState<null | 'yes' | 'no' | 'sent'>(null);
+  const [vote, setVote] = useState<Vote>(null);
   const [error, setError] = useState<string | null>(null);
+  // One save at a time, in the order tapped: a reason must not be overwritten by a slower "No" before it.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const send = (helpful: boolean, reason: FeedbackReason | null = null) => {
     setError(null);
-    sendFeedback(contentId, kind, helpful, reason).then(() => setVote(helpful || reason ? 'sent' : 'no')).catch((e: Error) => setError(e.message));
+    queue.current = queue.current.catch(() => undefined).then(() => sendFeedback(contentId, kind, helpful, reason));
+    (queue.current as Promise<unknown>).then(() => setVote((now) => voteAfterSave(now, { helpful, reason }))).catch((e: Error) => setError(e.message));
   };
   const hide = () =>
-    confirmAction('Hide this explanation?', 'Students stop seeing it at once, and a new one is written.', 'Hide', () => {
+    confirmAction('Hide this explanation?', 'Students stop seeing it at once. A new one is written for everyone, in every tuition.', 'Hide', () => {
       hideContent(contentId, kind, hideExtra).then(() => onHidden?.()).catch((e: Error) => setError(e.message));
     });
   return (
@@ -43,7 +47,7 @@ export function FeedbackRow({ contentId, kind, canHide = false, hideExtra, onHid
         <View style={styles.row}>
           <Text style={[styles.small, { color: palette.mutedForeground }]}>Did this help?</Text>
           <Chip label="Yes" icon={{ ios: 'hand.thumbsup', android: 'thumb_up' }} onPress={() => { setVote('yes'); send(true); }} />
-          <Chip label="No" icon={{ ios: 'hand.thumbsdown', android: 'thumb_down' }} onPress={() => setVote('no')} />
+          <Chip label="No" icon={{ ios: 'hand.thumbsdown', android: 'thumb_down' }} onPress={() => { setVote('no'); send(false); }} />
           {canHide ? <Chip label="Hide" icon={{ ios: 'eye.slash', android: 'visibility_off' }} onPress={hide} /> : null}
         </View>
       )}
