@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/components/app-text';
 import { Badge, Button, Card, Icon, Muted, ProgressBar, usePalette, useTextStyles } from '@/components/kit';
@@ -9,6 +9,7 @@ import { useLook } from '@/design/look';
 import { CountUp } from '@/design/neo-kit';
 import { OwlIconTile } from '@/design/owl-kit';
 import { face } from '@/design/type';
+import { ProgressSheet } from '@/screens/student/progress-sheet';
 import { hardShadow, Neo } from '@/design/tokens';
 
 // The top of student Home: streak · today's goal · level, as the server reports
@@ -22,6 +23,7 @@ export function ProgressHeader() {
   const { width, fontScale } = useWindowDimensions();
   const stack = shouldStack(width, fontScale);
   const look = useLook();
+  const [open, setOpen] = useState(false);
 
   if (enabled === false) return null;
   if (!me) {
@@ -31,11 +33,19 @@ export function ProgressHeader() {
   return (
     <View style={styles.wrap}>
       {status === 'error' ? <StaleNote offline={offline} onRetry={reload} /> : null}
-      <View style={[styles.row, look.owl && styles.owlRow]}>
+      {/* One button: any tile opens "Your progress" (level, next title, how XP is earned). */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${streakLabel(me.streak)} ${goalLabel(me.today)} ${levelLabel(me.xp)}`}
+        accessibilityHint="Opens your progress and how you earn XP"
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.row, look.owl && styles.owlRow, pressed && styles.pressed]}
+      >
         <StreakChip streak={me.streak} style={stack ? styles.half : styles.third} />
         <GoalChip today={me.today} style={stack ? styles.half : styles.third} />
         <LevelChip xp={me.xp} style={stack ? styles.full : styles.third} />
-      </View>
+      </Pressable>
+      <ProgressSheet me={me} visible={open} onClose={() => setOpen(false)} />
     </View>
   );
 }
@@ -44,9 +54,11 @@ function Chip({ label, style, children }: { label: string; style: StyleProp<View
   const palette = usePalette();
   const look = useLook();
   return (
+    // Read as part of the header's one button (its label carries all three), not one by one.
     <View
-      accessible
-      accessibilityLabel={label}
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      aria-label={label}
       style={[styles.chip, { backgroundColor: palette.card, borderColor: palette.border }, look.owl ? [look.frame('lg', 'none'), styles.owlChip] : hardShadow(Neo.shadow.md, palette.ink), style]}
     >
       {children}
@@ -173,6 +185,7 @@ const styles = StyleSheet.create({
   wrap: { gap: 8 },
   // 12 apart (8 clear of each 4-point shadow), like every card.
   row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 8 },
+  pressed: { opacity: 0.85 },
   // Three across; when stacked, streak and goal share a row and level takes the next.
   third: { flexGrow: 1, flexBasis: '28%' },
   half: { flexGrow: 1, flexBasis: '40%' },

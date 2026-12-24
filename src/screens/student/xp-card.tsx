@@ -29,7 +29,7 @@ import { owlTips, resultOwlByScore } from '@/design/owl-tips';
 import { OwlFont } from '@/design/owl-tokens';
 import { useEngagement } from '@/engagement/engagement-provider';
 import type { MeSnapshot } from '@/engagement/engagement-store';
-import { barPercent, planXp, signed } from '@/engagement/xp-plan';
+import { barPercent, levelUpLine, planXp, signed } from '@/engagement/xp-plan';
 
 // The result screen's XP card (HANDOFF §6). Engagement resumes on the results
 // screen (never inside the test): the award comes from the progress store,
@@ -306,7 +306,7 @@ export function XpCard({
         badge.set(withSequence(withTiming(1.35, { duration: 200 }), withSpring(1, { damping: 8, stiffness: 180 })));
         haptic.success();
         onLevelUp?.();
-        if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`Level up! You're now level ${plan.main.level}.`);
+        if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`Level up! ${levelUpLine(plan.main.level, before, after)}`);
         // The badge rolls to the new level at the peak of its pop; then the new level's bar fills.
         if (!(await wait(240))) return;
         setLevel(plan.main.level);
@@ -451,7 +451,7 @@ export function XpCard({
               Level up!
             </OwlText>
             <OwlText variant="chip" color={o.onGold}>
-              You’re now Lv {plan.main.level}.
+              {levelUpLine(plan.main.level, before, after)}
             </OwlText>
           </View>
         </Animated.View>

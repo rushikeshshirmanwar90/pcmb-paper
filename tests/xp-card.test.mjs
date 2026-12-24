@@ -164,3 +164,13 @@ describe('session XP (topic practice)', () => {
     assert.equal(planXp(s.before, s.after, s.total).loss, true);
   });
 });
+
+describe('level-up line', () => {
+  test('names a new title when the band changes, else just the level', async () => {
+    const { levelUpLine } = await import('../src/engagement/xp-plan.ts');
+    const x = (level, title) => ({ ...xp(0, level, 0, 100), title });
+    assert.equal(levelUpLine(5, x(4, 'Atom'), x(5, 'Molecule')), 'You’re now Lv 5 · New title: Molecule');
+    assert.equal(levelUpLine(6, x(5, 'Molecule'), x(6, 'Molecule')), 'You’re now Lv 6.');
+    assert.equal(levelUpLine(6, null, x(6, 'Molecule')), 'You’re now Lv 6.', 'no earlier snapshot: no claim about a new title');
+  });
+});

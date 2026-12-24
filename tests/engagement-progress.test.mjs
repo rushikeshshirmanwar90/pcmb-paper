@@ -129,3 +129,37 @@ describe('progress header numbers', () => {
     assert.equal(shouldStack(768, 1), false);
   });
 });
+
+describe('"Your progress" sheet', () => {
+  test('earn rows explain a scaled number; notes; next title', async () => {
+    const { earnRows, earnNotes, nextTitleLine } = await import('../src/engagement/progress-format.ts');
+    const earn = {
+      version: 2,
+      practice: [
+        { difficulty: 'Easy', right: 6, full: 10, wrong: 2 },
+        { difficulty: 'Medium', right: 14, full: 16, wrong: 3 },
+        { difficulty: 'Hard', right: 24, full: 24, wrong: 4 },
+      ],
+      mistakeFixed: [{ difficulty: 'Easy', xp: 10 }, { difficulty: 'Medium', xp: 15 }, { difficulty: 'Hard', xp: 20 }],
+      selfPerQuestion: { min: 2, max: 4 }, selfMax: 120, test: 80, learnCheck: 15, practicePerDay: 300,
+      lateNight: { fromHour: 0, toHour: 5 }, nextTitle: { title: 'Quantum', level: 30 },
+    };
+    const rows = earnRows(earn);
+    assert.deepEqual(rows[0], { label: 'Easy question, right first try', value: '6 XP', note: '10 at full: Easy pays less as you level up' });
+    assert.deepEqual(rows[2], { label: 'Hard question, right first try', value: '24 XP' });
+    assert.deepEqual(rows.slice(3).map((r) => [r.label, r.value]), [
+      ['Wrong first try (for the effort)', '2–4 XP'],
+      ['Fixing an old mistake', '10–20 XP'],
+      ['Self-assessment, per question', '2–4 XP'],
+      ['Test finished', '80 XP'],
+      ['Learn & check (3 questions after reading)', '+15 XP'],
+    ]);
+    assert.equal(earnNotes(earn)[0], 'Hard questions always pay full: they are where marks are won.');
+    assert.match(earnNotes(earn).at(-1), /between midnight and 5 am/);
+    assert.equal(nextTitleLine({ ...me().xp, level: 25 }, earn), 'Quantum at level 30 · 5 levels to go');
+    assert.equal(nextTitleLine(me().xp, { ...earn, nextTitle: null }), null);
+    const v1 = { ...earn, version: 1, practice: earn.practice.map((p) => ({ ...p, right: p.full })), learnCheck: null };
+    assert.ok(!earnRows(v1).some((r) => r.note?.includes('pays less')), 'v1: nothing scaled');
+    assert.ok(!earnRows(v1).some((r) => r.label.startsWith('Learn & check')));
+  });
+});

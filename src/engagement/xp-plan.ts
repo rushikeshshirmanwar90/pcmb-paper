@@ -134,3 +134,12 @@ export function signed(n: number): string {
   const r = Math.round(n);
   return r > 0 ? `+${r}` : r < 0 ? `−${-r}` : '0';
 }
+
+/**
+ * The level-up banner's line: "You’re now Lv 5 · New title: Molecule" when the award also crossed into
+ * a new title band (the server names both levels' titles), else "You’re now Lv 5.".
+ */
+export function levelUpLine(level: number, before: Xp | null, after: Xp): string {
+  const newTitle = after.title && before?.title && before.title !== after.title ? after.title : null;
+  return newTitle ? `You’re now Lv ${level} · New title: ${newTitle}` : `You’re now Lv ${level}.`;
+}

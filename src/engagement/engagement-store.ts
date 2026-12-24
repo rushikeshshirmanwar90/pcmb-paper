@@ -22,6 +22,22 @@ export interface MeSnapshot {
   };
   today: { date: string; xp: number; goal: number; goalKey: string; goalMet: boolean; practiceXp: number; practiceCap: number };
   streak: { current: number; longest: number; freezes: number; maxFreezes: number; securedToday: boolean };
+  /** What each action pays at the student's level, and the next title. Servers before XP v2 don't send it. */
+  earn?: EarnTable;
+}
+
+/** papers lib/engagement/config.ts earnTable (+ nextTitle): the numbers the award code uses. */
+export interface EarnTable {
+  version: 1 | 2;
+  practice: { difficulty: 'Easy' | 'Medium' | 'Hard'; right: number; full: number; wrong: number }[];
+  mistakeFixed: { difficulty: 'Easy' | 'Medium' | 'Hard'; xp: number }[];
+  selfPerQuestion: { min: number; max: number };
+  selfMax: number;
+  test: number;
+  learnCheck: number | null;
+  practicePerDay: number;
+  lateNight: { fromHour: number; toHour: number };
+  nextTitle: { title: string; level: number } | null;
 }
 
 /**
