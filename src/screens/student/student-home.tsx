@@ -23,6 +23,7 @@ import { Bubble } from '@/screens/auth-ui';
 import { nextClass, todayStates, type ClassState, type NextClass } from '@/screens/student/home-next-up';
 import { ContinueCard } from '@/screens/student/practice/continue-card';
 import { practiceChapterHref } from '@/screens/student/practice/practice-links';
+import { LeagueCard } from '@/screens/student/league-card';
 import { ProgressHeader } from '@/screens/student/progress-header';
 import { byUrgency, closesSoon, kindOf, subjectIcon, untilLabel, whenLabel, type ListedTest, type TestKind } from '@/screens/student/test-format';
 import { TestRunner } from '@/screens/student/test-runner';
@@ -114,6 +115,8 @@ export function StudentHomeScreen() {
     >
       {/* Streak · today's goal · level: loads on its own, hidden when the tuition has it off. */}
       <ProgressHeader />
+      {/* This week's batch leaderboard in one line; opens the League screen. */}
+      <LeagueCard version={version} />
       <Button label="AI Learning" onPress={() => router.push('/ai-learning' as any)} />
       {loading ? (
         <HomeSkeleton />
