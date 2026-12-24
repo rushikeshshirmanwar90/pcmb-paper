@@ -44,12 +44,15 @@ export function useChapterTopicOptions(
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Fix 2: surface fetch errors so the UI can show them instead of silently
   // leaving the chapter dropdown blank.
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  // The error is kept with the request it came from, so a new selection hides
+  // it at once without resetting state inside the effect.
+  const requestKey = `${fullKey}|${exam ?? ''}`;
+  const [failed, setFailed] = useState<{ requestKey: string; message: string } | null>(null);
+  const fetchError = failed?.requestKey === requestKey ? failed.message : null;
 
   useEffect(() => {
     if (!enabled) return;
     let isCancelled = false;
-    setFetchError(null);
     // Fix 1: pass `exam` through so fetchFilterOptions sends it to /filters.
     fetchFilterOptions({
       exam,
@@ -58,16 +61,21 @@ export function useChapterTopicOptions(
       subject: subject as any,
       chapter,
     }).then((options) => {
-      if (!isCancelled) setLoaded({ scopeKey, fullKey, options });
+      if (isCancelled) return;
+      setLoaded({ scopeKey, fullKey, options });
+      setFailed((f) => (f?.requestKey === requestKey ? null : f));
     }).catch((err) => {
       if (!isCancelled) {
-        setFetchError(err instanceof Error ? err.message : 'Could not load chapters. Check your connection.');
+        setFailed({
+          requestKey,
+          message: err instanceof Error ? err.message : 'Could not load chapters. Check your connection.',
+        });
       }
     });
     return () => {
       isCancelled = true;
     };
-  }, [enabled, exam, examCategory, standard, subject, chapter, scopeKey, fullKey]);
+  }, [enabled, exam, examCategory, standard, subject, chapter, scopeKey, fullKey, requestKey]);
 
   const bundled = useMemo(
     () => syllabusOptions(standardsFor(examCategory, standard), isSubject(subject) ? [subject] : ALL_SUBJECTS, chapter),

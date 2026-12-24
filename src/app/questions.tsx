@@ -408,7 +408,7 @@ function BrowseQuestions({
           >
             <View style={styles.pdfBannerTop}>
               <Text style={[styles.pdfBannerText, { color: palette.successInk }]} numberOfLines={2}>
-                Saved "{madePdf.name}" to My PDFs
+                Saved “{madePdf.name}” to My PDFs
               </Text>
               <Pressable accessibilityLabel="Dismiss" hitSlop={8} onPress={() => setMadePdf(null)}>
                 <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} tintColor={palette.successInk} size={14} />

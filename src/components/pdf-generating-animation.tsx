@@ -46,12 +46,18 @@ export function PdfGeneratingAnimation({
           'Finalising your PDF…',
           'Almost ready…',
         ];
-  const [index, setIndex] = useState(0);
+  // The line shown is remembered with its stage, so a new stage starts again
+  // from its first line without resetting state inside the effect.
+  const [step, setStep] = useState({ stage, index: 0 });
+  const index = step.stage === stage ? step.index : 0;
 
   useEffect(() => {
-    setIndex(0);
     const timer = setInterval(
-      () => setIndex((i) => Math.min(i + 1, lines.length - 1)),
+      () =>
+        setStep((s) => ({
+          stage,
+          index: Math.min((s.stage === stage ? s.index : 0) + 1, lines.length - 1),
+        })),
       STEP_MS
     );
     return () => clearInterval(timer);
