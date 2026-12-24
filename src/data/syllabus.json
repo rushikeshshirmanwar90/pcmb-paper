@@ -1374,20 +1374,20 @@
       "questions": 35
      },
      {
-      "name": "Dimensions and Dimensional Formula",
-      "questions": 212
-     },
-     {
-      "name": "Dimensional Analysis, Uses and Limitations",
-      "questions": 295
-     },
-     {
       "name": "Significant Figures",
       "questions": 91
      },
      {
       "name": "Errors of Measurement",
       "questions": 269
+     },
+     {
+      "name": "Dimensions and Dimensional Formula",
+      "questions": 212
+     },
+     {
+      "name": "Dimensional Analysis, Uses and Limitations",
+      "questions": 295
      },
      {
       "name": "Vernier Calipers, Micrometer screw gauge",
@@ -1542,26 +1542,6 @@
       "questions": 82
      },
      {
-      "name": "Motion of Body (or Connected Bodies in horizontal or vertical) (by String or Contact)",
-      "questions": 144
-     },
-     {
-      "name": "Motion of Body (or Connected Bodies) on an inclined plane",
-      "questions": 63
-     },
-     {
-      "name": "Apparent weight and Pseudo Force",
-      "questions": 152
-     },
-     {
-      "name": "Constrained Motion",
-      "questions": 47
-     },
-     {
-      "name": "Circular Motion Turning on Road without Friction",
-      "questions": 27
-     },
-     {
       "name": "Static and Limiting Friction and Minimum Force Required to Move",
       "questions": 88
      },
@@ -1578,8 +1558,28 @@
       "questions": 65
      },
      {
+      "name": "Circular Motion Turning on Road without Friction",
+      "questions": 27
+     },
+     {
       "name": "Circular motion with Friction",
       "questions": 118
+     },
+     {
+      "name": "Motion of Body (or Connected Bodies in horizontal or vertical) (by String or Contact)",
+      "questions": 144
+     },
+     {
+      "name": "Motion of Body (or Connected Bodies) on an inclined plane",
+      "questions": 63
+     },
+     {
+      "name": "Apparent weight and Pseudo Force",
+      "questions": 152
+     },
+     {
+      "name": "Constrained Motion",
+      "questions": 47
      },
      {
       "name": "Mix Examples-Newton's Laws of Motion and Friction",
@@ -1591,36 +1591,36 @@
     "name": "Work, Energy and Power",
     "topics": [
      {
-      "name": "Work Done by Constant Force",
-      "questions": 155
+      "name": "Work Energy Theorem and Conservation of Mechanical Energy",
+      "questions": 189
      },
      {
-      "name": "Work Done by Variable Force and Force-Displacement Graph",
-      "questions": 121
+      "name": "Work Done by Constant Force",
+      "questions": 155
      },
      {
       "name": "Kinetic Energy",
       "questions": 136
      },
      {
-      "name": "Potential Energy",
-      "questions": 81
+      "name": "Work Done by Variable Force and Force-Displacement Graph",
+      "questions": 121
      },
      {
-      "name": "Work Done by Spring and Potential Energy of Spring",
-      "questions": 116
+      "name": "Potential Energy",
+      "questions": 81
      },
      {
       "name": "Conservative and Non-Conservative forces and Potential Energy",
       "questions": 51
      },
      {
-      "name": "Work Energy Theorem and Conservation of Mechanical Energy",
-      "questions": 189
-     },
-     {
       "name": "Vertical Circular Motion",
       "questions": 156
+     },
+     {
+      "name": "Work Done by Spring and Potential Energy of Spring",
+      "questions": 116
      },
      {
       "name": "Power",
@@ -1672,6 +1672,18 @@
       "questions": 124
      },
      {
+      "name": "Torque and Couple",
+      "questions": 89
+     },
+     {
+      "name": "Angular Momentum and Angular Impulse",
+      "questions": 109
+     },
+     {
+      "name": "Rotational Equilibrium",
+      "questions": 48
+     },
+     {
       "name": "Moment of Inertia and Radius of gyration",
       "questions": 363
      },
@@ -1680,24 +1692,8 @@
       "questions": 210
      },
      {
-      "name": "Torque and Couple",
-      "questions": 89
-     },
-     {
-      "name": "Rotational Equilibrium",
-      "questions": 48
-     },
-     {
       "name": "Relation between Torque and Angular acceleration and it's Application",
       "questions": 173
-     },
-     {
-      "name": "Angular Momentum and Angular Impulse",
-      "questions": 109
-     },
-     {
-      "name": "Conservation of angular momentum (combined translation and rotational motion)",
-      "questions": 202
      },
      {
       "name": "Rotational Kinetic Energy",
@@ -1706,6 +1702,10 @@
      {
       "name": "Energy conservation, Kinetic Energy, Work and Power of Rotational Motion",
       "questions": 46
+     },
+     {
+      "name": "Conservation of angular momentum (combined translation and rotational motion)",
+      "questions": 202
      },
      {
       "name": "Rolling motion on horizontal Surface",
@@ -1728,6 +1728,10 @@
    {
     "name": "Gravitation",
     "topics": [
+     {
+      "name": "Kepler’s laws of Planetary Motion",
+      "questions": 128
+     },
      {
       "name": "Newton’s Law of Gravitation",
       "questions": 94
@@ -1761,10 +1765,6 @@
       "questions": 70
      },
      {
-      "name": "Kepler’s laws of Planetary Motion",
-      "questions": 128
-     },
-     {
       "name": "Mix Examples-Gravitation",
       "questions": 136
      }
@@ -1778,28 +1778,28 @@
       "questions": 121
      },
      {
-      "name": "Young’s Modulus",
-      "questions": 371
+      "name": "Stress Strain relationship and Graphical analysis",
+      "questions": 25
      },
      {
-      "name": "Bulk Modulus",
-      "questions": 113
+      "name": "Young’s Modulus",
+      "questions": 371
      },
      {
       "name": "Rigidity Modulus",
       "questions": 39
      },
      {
-      "name": "Work Done in Stretching a Wire",
-      "questions": 89
+      "name": "Bulk Modulus",
+      "questions": 113
      },
      {
       "name": "Poisson's Ratio and relation between Modulus",
       "questions": 58
      },
      {
-      "name": "Stress Strain relationship and Graphical analysis",
-      "questions": 25
+      "name": "Work Done in Stretching a Wire",
+      "questions": 89
      },
      {
       "name": "Mix Examples-Mechanical Properties of Solids",
@@ -1867,12 +1867,12 @@
       "questions": 143
      },
      {
-      "name": "Excess Pressure and coalesce of Bubble and drop",
-      "questions": 238
-     },
-     {
       "name": "Angle of Contact",
       "questions": 38
+     },
+     {
+      "name": "Excess Pressure and coalesce of Bubble and drop",
+      "questions": 238
      },
      {
       "name": "Capillary Tube and Capillarity",
@@ -1904,12 +1904,12 @@
       "questions": 84
      },
      {
-      "name": "Latent Heat and Heating Curve",
-      "questions": 51
-     },
-     {
       "name": "Principle of Calorimetry and Water Equivalent",
       "questions": 171
+     },
+     {
+      "name": "Latent Heat and Heating Curve",
+      "questions": 51
      },
      {
       "name": "Mix Examples-Thermometry, Thermal Expansion and Calorimetry",
@@ -1945,12 +1945,12 @@
       "questions": 251
      },
      {
-      "name": "Newton's Law of Cooling",
-      "questions": 181
-     },
-     {
       "name": "Spectral Emissive Power and Wien's Displacement Law",
       "questions": 143
+     },
+     {
+      "name": "Newton's Law of Cooling",
+      "questions": 181
      },
      {
       "name": "Mix Examples-Heat Transfer",
@@ -1966,11 +1966,11 @@
       "questions": 35
      },
      {
-      "name": "First Law of Thermodynamics",
-      "questions": 121
+      "name": "Heat, Work done and Internal Energy from Graph",
+      "questions": 178
      },
      {
-      "name": "Isobaric and Isochoric Processes",
+      "name": "First Law of Thermodynamics",
       "questions": 121
      },
      {
@@ -1982,20 +1982,20 @@
       "questions": 310
      },
      {
+      "name": "Isobaric and Isochoric Processes",
+      "questions": 121
+     },
+     {
       "name": "Polytropic Process",
       "questions": 62
      },
      {
-      "name": "Heat, Work done and Internal Energy from Graph",
-      "questions": 178
+      "name": "Second Law of Thermodynamics and Entropy",
+      "questions": 24
      },
      {
       "name": "Reversible and Irreversible process , Free Expansion",
       "questions": 33
-     },
-     {
-      "name": "Second Law of Thermodynamics and Entropy",
-      "questions": 24
      },
      {
       "name": "Heat Engine and Carnot Cycle",
@@ -2015,12 +2015,12 @@
     "name": "Kinetic Theory",
     "topics": [
      {
-      "name": "Ideal gas concept",
-      "questions": 30
-     },
-     {
       "name": "Gas Laws (Charles, Boyle's, Avagadro's, Gay Lussacs and Dalton's law) and Ideal gas Equation",
       "questions": 362
+     },
+     {
+      "name": "Ideal gas concept",
+      "questions": 30
      },
      {
       "name": "Pressure and Energy",
@@ -2117,6 +2117,10 @@
       "questions": 57
      },
      {
+      "name": "Progressive Waves",
+      "questions": 44
+     },
+     {
       "name": "Speed of Mechanical Wave on String (Transverse wave)",
       "questions": 100
      },
@@ -2125,16 +2129,8 @@
       "questions": 190
      },
      {
-      "name": "Progressive Waves",
-      "questions": 44
-     },
-     {
       "name": "Principle of superposition of waves",
       "questions": 93
-     },
-     {
-      "name": "Beats and Tuning fork",
-      "questions": 208
      },
      {
       "name": "Stationary Waves (Standing wave)",
@@ -2147,6 +2143,10 @@
      {
       "name": "Longitudinal Stationary Waves (Organ Pipes) and Resonance Tube",
       "questions": 349
+     },
+     {
+      "name": "Beats and Tuning fork",
+      "questions": 208
      },
      {
       "name": "Doppler’s Effect",
@@ -2177,24 +2177,24 @@
     "name": "Some Basic Concepts of Chemistry",
     "topics": [
      {
-      "name": "Significant figures and Units for measurement",
-      "questions": 109
-     },
-     {
       "name": "Matter and Separation of mixture",
       "questions": 60
+     },
+     {
+      "name": "Significant figures and Units for measurement",
+      "questions": 109
      },
      {
       "name": "Laws of chemical combination",
       "questions": 86
      },
      {
-      "name": "The mole concept",
-      "questions": 352
-     },
-     {
       "name": "Atomic, Molecular and Equivalent masses",
       "questions": 265
+     },
+     {
+      "name": "The mole concept",
+      "questions": 352
      },
      {
       "name": "Percentage composition and Molecular formula",
@@ -2222,16 +2222,16 @@
       "questions": 114
      },
      {
+      "name": "Atomic models and Planck's quantum theory",
+      "questions": 763
+     },
+     {
       "name": "Atomic number, Mass number, Atomic species",
       "questions": 214
      },
      {
       "name": "Nature of radiation",
       "questions": 158
-     },
-     {
-      "name": "Atomic models and Planck's quantum theory",
-      "questions": 763
      },
      {
       "name": "De Broglie's principle",
@@ -2300,14 +2300,6 @@
     "name": "Chemical Bonding and Molecular Structure",
     "topics": [
      {
-      "name": "Electrovalent bonding",
-      "questions": 138
-     },
-     {
-      "name": "Polarisation and Fajan’s rule",
-      "questions": 140
-     },
-     {
       "name": "Covalent bonding",
       "questions": 205
      },
@@ -2316,8 +2308,24 @@
       "questions": 67
      },
      {
+      "name": "Electrovalent bonding",
+      "questions": 138
+     },
+     {
+      "name": "Resonance",
+      "questions": 147
+     },
+     {
+      "name": "Polarisation and Fajan’s rule",
+      "questions": 140
+     },
+     {
       "name": "Dipole moment",
       "questions": 286
+     },
+     {
+      "name": "VSEPR Theory",
+      "questions": 665
      },
      {
       "name": "Overlaping - s and p- bonds",
@@ -2326,14 +2334,6 @@
      {
       "name": "Hybridisation",
       "questions": 465
-     },
-     {
-      "name": "Resonance",
-      "questions": 147
-     },
-     {
-      "name": "VSEPR Theory",
-      "questions": 665
      },
      {
       "name": "Molecular orbital theory",
@@ -2455,20 +2455,20 @@
       "questions": 175
      },
      {
-      "name": "Salt hydrolysis",
-      "questions": 296
-     },
-     {
-      "name": "Solubility product",
-      "questions": 562
-     },
-     {
       "name": "Common ion effect",
       "questions": 86
      },
      {
+      "name": "Salt hydrolysis",
+      "questions": 296
+     },
+     {
       "name": "Buffer solution",
       "questions": 284
+     },
+     {
+      "name": "Solubility product",
+      "questions": 562
      },
      {
       "name": "Acid and base indicators",
@@ -2513,12 +2513,12 @@
     "name": "1 Organic Chemistry: Classification and Nomenclature of Organic Compounds",
     "topics": [
      {
-      "name": "Classification of organic compounds",
-      "questions": 39
-     },
-     {
       "name": "Bonding and hybridisation in organic compounds",
       "questions": 91
+     },
+     {
+      "name": "Classification of organic compounds",
+      "questions": 39
      },
      {
       "name": "Nomenclature of organic compounds",
@@ -2567,12 +2567,12 @@
       "questions": 18
      },
      {
-      "name": "Quantitative Analysis",
-      "questions": 132
-     },
-     {
       "name": "Chemical analysis of organic compounds",
       "questions": 100
+     },
+     {
+      "name": "Quantitative Analysis",
+      "questions": 132
      }
     ]
    },
@@ -2580,24 +2580,24 @@
     "name": "4 Organic Chemistry: Reaction Mechanism",
     "topics": [
      {
-      "name": "Attacking reagents",
-      "questions": 53
-     },
-     {
       "name": "Reactive Intermediates",
       "questions": 259
+     },
+     {
+      "name": "Attacking reagents",
+      "questions": 53
      },
      {
       "name": "Electronic Displacement in covalent bond",
       "questions": 178
      },
      {
-      "name": "Types of organic reactions",
-      "questions": 60
-     },
-     {
       "name": "Dipole moment and resonance",
       "questions": 32
+     },
+     {
+      "name": "Types of organic reactions",
+      "questions": 60
      }
     ]
    },
@@ -3522,12 +3522,12 @@
       "questions": 326
      },
      {
-      "name": "Seeds",
-      "questions": 85
-     },
-     {
       "name": "fruits",
       "questions": 167
+     },
+     {
+      "name": "Seeds",
+      "questions": 85
      },
      {
       "name": "Semi-technical Description of a Typical Flowering Plant",
@@ -3706,24 +3706,24 @@
       "questions": 82
      },
      {
-      "name": "Biomacromolecuals",
-      "questions": 67
+      "name": "Lipid",
+      "questions": 239
      },
      {
       "name": "Primary and Secondary metabolites",
       "questions": 47
      },
      {
-      "name": "Carbohydrates",
-      "questions": 418
-     },
-     {
-      "name": "Lipid",
-      "questions": 239
+      "name": "Biomacromolecuals",
+      "questions": 67
      },
      {
       "name": "Proteins",
       "questions": 426
+     },
+     {
+      "name": "Carbohydrates",
+      "questions": 418
      },
      {
       "name": "Nucleic acids",
@@ -3767,12 +3767,12 @@
       "questions": 353
      },
      {
-      "name": "Significance of Mitosis",
-      "questions": 95
-     },
-     {
       "name": "Cytokinesis",
       "questions": 56
+     },
+     {
+      "name": "Significance of Mitosis",
+      "questions": 95
      },
      {
       "name": "Meiosis",
@@ -3910,16 +3910,16 @@
       "questions": 79
      },
      {
-      "name": "Mix Examples-Plant Growth and Development",
-      "questions": 130
-     },
-     {
       "name": "Photoperiodism and Vernalization",
       "questions": 169
      },
      {
       "name": "Seed Dormancy",
       "questions": 60
+     },
+     {
+      "name": "Mix Examples-Plant Growth and Development",
+      "questions": 130
      }
     ]
    },
@@ -3984,6 +3984,10 @@
       "questions": 390
      },
      {
+      "name": "Blood vessel",
+      "questions": 105
+     },
+     {
       "name": "Cardiac cycle",
       "questions": 43
      },
@@ -3994,10 +3998,6 @@
      {
       "name": "Double Circulation and Circulatory pathway",
       "questions": 104
-     },
-     {
-      "name": "Blood vessel",
-      "questions": 105
      },
      {
       "name": "Regulation of cardiac activity",
@@ -4123,10 +4123,6 @@
       "questions": 436
      },
      {
-      "name": "Mix Examples- Neural Control and Coordination",
-      "questions": 50
-     },
-     {
       "name": "Sensory Reception and Processing(Nose,Tongue)",
       "questions": 52
      },
@@ -4141,6 +4137,10 @@
      {
       "name": "Reflex Action and Reflex Arc",
       "questions": 47
+     },
+     {
+      "name": "Mix Examples- Neural Control and Coordination",
+      "questions": 50
      }
     ]
    },
@@ -4229,20 +4229,20 @@
       "questions": 198
      },
      {
-      "name": "Charge and Charge Density (Distribution of Charges)",
-      "questions": 35
-     },
-     {
       "name": "Electric Field Lines, Electric Flux and Gauss's Law",
       "questions": 285
      },
      {
-      "name": "Electric Field and usage of Gauss's Law",
-      "questions": 221
-     },
-     {
       "name": "Electric Dipole and Electric Field",
       "questions": 253
+     },
+     {
+      "name": "Charge and Charge Density (Distribution of Charges)",
+      "questions": 35
+     },
+     {
+      "name": "Electric Field and usage of Gauss's Law",
+      "questions": 221
      },
      {
       "name": "Mix Examples-Electric Charges and Fields",
@@ -4258,16 +4258,16 @@
       "questions": 394
      },
      {
-      "name": "Relation between Electric Field and Potential and Potential Gradient",
-      "questions": 122
+      "name": "Electric potential and Potential Energy of dipole",
+      "questions": 90
      },
      {
       "name": "Equipotential Surface",
       "questions": 77
      },
      {
-      "name": "Electric potential and Potential Energy of dipole",
-      "questions": 90
+      "name": "Relation between Electric Field and Potential and Potential Gradient",
+      "questions": 122
      },
      {
       "name": "Potential Energy and Work Done in uniform and non uniform Electric Field",
@@ -4278,12 +4278,20 @@
       "questions": 106
      },
      {
+      "name": "Dielectric and Polarisation",
+      "questions": 36
+     },
+     {
       "name": "Basic of Capacitor and type of capacitor (Spherical, Cylindrical)",
       "questions": 87
      },
      {
       "name": "Parallel Plate Capacitor",
       "questions": 126
+     },
+     {
+      "name": "Effect of Dielectric Inside Capacitor",
+      "questions": 344
      },
      {
       "name": "Equivalent Capacitance of Capacitor connected in Series and Parallel",
@@ -4296,14 +4304,6 @@
      {
       "name": "Energy Stored in a Capacitor",
       "questions": 137
-     },
-     {
-      "name": "Dielectric and Polarisation",
-      "questions": 36
-     },
-     {
-      "name": "Effect of Dielectric Inside Capacitor",
-      "questions": 344
      },
      {
       "name": "Charging and Discharging of Capacitance and RC circuit (DC)",
@@ -4323,16 +4323,16 @@
       "questions": 69
      },
      {
-      "name": "Current Density, Drift Velocity and Mobility",
-      "questions": 168
-     },
-     {
       "name": "Ohm's Law",
       "questions": 44
      },
      {
       "name": "Resistance of wire, Resistivity and Conductivity",
       "questions": 282
+     },
+     {
+      "name": "Current Density, Drift Velocity and Mobility",
+      "questions": 168
      },
      {
       "name": "Carbon resistors and Color code for Carbon resistors",
@@ -4343,12 +4343,16 @@
       "questions": 323
      },
      {
-      "name": "Circuit Solving for current and Voltage",
-      "questions": 667
+      "name": "Electrical Energy and Power",
+      "questions": 222
      },
      {
       "name": "Electric Cells and Combination of cells in Series and Parallel",
       "questions": 169
+     },
+     {
+      "name": "Circuit Solving for current and Voltage",
+      "questions": 667
      },
      {
       "name": "Kirchhoff's Law and Whitestone Bridge Circuit solving",
@@ -4363,10 +4367,6 @@
       "questions": 241
      },
      {
-      "name": "Electrical Energy and Power",
-      "questions": 222
-     },
-     {
       "name": "Mix Examples-Current Electricity",
       "questions": 239
      }
@@ -4376,18 +4376,6 @@
     "name": "Moving Charges and Magnetism",
     "topics": [
      {
-      "name": "Biot-Savart's Law and its application",
-      "questions": 667
-     },
-     {
-      "name": "Ampere’s circuital law and its application (Solenoid and Toroid)",
-      "questions": 191
-     },
-     {
-      "name": "Motion of Charged Particle In Magnetic Field",
-      "questions": 483
-     },
-     {
       "name": "Lorentz Force",
       "questions": 33
      },
@@ -4396,8 +4384,24 @@
       "questions": 249
      },
      {
+      "name": "Motion of Charged Particle In Magnetic Field",
+      "questions": 483
+     },
+     {
+      "name": "Biot-Savart's Law and its application",
+      "questions": 667
+     },
+     {
+      "name": "Ampere’s circuital law and its application (Solenoid and Toroid)",
+      "questions": 191
+     },
+     {
       "name": "Torque , Potential Energy and Work Done in Mangetic Field",
       "questions": 107
+     },
+     {
+      "name": "Magnetic Moment of Current Carrying Coil",
+      "questions": 129
      },
      {
       "name": "The Moving Coil Galvanometer (Sensitivity) and Ammeter and Voltmeter Conversion",
@@ -4410,10 +4414,6 @@
      {
       "name": "Bohr Magnetron",
       "questions": 25
-     },
-     {
-      "name": "Magnetic Moment of Current Carrying Coil",
-      "questions": 129
      },
      {
       "name": "Mix Examples-Moving Charges and Magnetism",
@@ -4470,20 +4470,24 @@
       "questions": 287
      },
      {
-      "name": "Motional EMI (Induced Parameter)",
-      "questions": 334
+      "name": "Static EMI (Time Varying Magnetic Field)",
+      "questions": 48
      },
      {
-      "name": "Self Induction",
-      "questions": 222
+      "name": "Eddy Current",
+      "questions": 37
+     },
+     {
+      "name": "Motional EMI (Induced Parameter)",
+      "questions": 334
      },
      {
       "name": "Mutual Induction",
       "questions": 146
      },
      {
-      "name": "Dynamic EMI and Periodic EMI",
-      "questions": 37
+      "name": "Self Induction",
+      "questions": 222
      },
      {
       "name": "Energy Stored in Inductor",
@@ -4494,12 +4498,12 @@
       "questions": 33
      },
      {
-      "name": "R-L D.C. Circuit",
-      "questions": 130
+      "name": "Dynamic EMI and Periodic EMI",
+      "questions": 37
      },
      {
-      "name": "Static EMI (Time Varying Magnetic Field)",
-      "questions": 48
+      "name": "R-L D.C. Circuit",
+      "questions": 130
      },
      {
       "name": "Transformer",
@@ -4508,10 +4512,6 @@
      {
       "name": "Application of EMI (DC Motor)",
       "questions": 24
-     },
-     {
-      "name": "Eddy Current",
-      "questions": 37
      },
      {
       "name": "Mix Examples-Electromagnetic Induction",
@@ -4543,12 +4543,12 @@
       "questions": 136
      },
      {
-      "name": "Power in AC and Power Factor",
-      "questions": 94
-     },
-     {
       "name": "Half Power Frequency , Quality Factor ,Resonance in AC Circuit",
       "questions": 258
+     },
+     {
+      "name": "Power in AC and Power Factor",
+      "questions": 94
      },
      {
       "name": "LC Oscillations",
@@ -4739,12 +4739,12 @@
       "questions": 711
      },
      {
-      "name": "Matter Waves and de Broglie Wavelength",
-      "questions": 408
-     },
-     {
       "name": "Particle Nature of Light : Photon",
       "questions": 213
+     },
+     {
+      "name": "Matter Waves and de Broglie Wavelength",
+      "questions": 408
      },
      {
       "name": "Davisson-Germer Experiment and Heisenberg Uncertainty Principle",
@@ -4797,16 +4797,16 @@
       "questions": 185
      },
      {
-      "name": "Nuclear Fission, Fusion and Nuclear Reactor",
-      "questions": 311
-     },
-     {
       "name": "Properties of Alpha, Beta and Gamma Rays and Decay Process",
       "questions": 264
      },
      {
       "name": "Law of Radioactivity by Rutherford and Soddy and Half Life and Mean Life",
       "questions": 551
+     },
+     {
+      "name": "Nuclear Fission, Fusion and Nuclear Reactor",
+      "questions": 311
      },
      {
       "name": "Mix Examples-Nuclei",
@@ -4863,12 +4863,12 @@
     "name": "Communication",
     "topics": [
      {
-      "name": "Mix Examples-Communication",
-      "questions": 27
-     },
-     {
       "name": "Communication",
       "questions": 449
+     },
+     {
+      "name": "Mix Examples-Communication",
+      "questions": 27
      }
     ]
    },
@@ -4887,16 +4887,12 @@
     "name": "Solutions",
     "topics": [
      {
-      "name": "Solubility",
-      "questions": 150
-     },
-     {
       "name": "Method of expressing concentration of solution",
       "questions": 439
      },
      {
-      "name": "Colligative properties",
-      "questions": 39
+      "name": "Solubility",
+      "questions": 150
      },
      {
       "name": "Lowering of vapour pressure",
@@ -4909,6 +4905,10 @@
      {
       "name": "Azeotropic mixture",
       "questions": 36
+     },
+     {
+      "name": "Colligative properties",
+      "questions": 39
      },
      {
       "name": "Elevation of boiling point of the solvent",
@@ -4940,18 +4940,6 @@
     "name": "Electrochemistry",
     "topics": [
      {
-      "name": "Electrolytes and Electrolysis",
-      "questions": 233
-     },
-     {
-      "name": "Faraday’s law of electrolysis",
-      "questions": 413
-     },
-     {
-      "name": "Conductor and Conductance and Cell constant",
-      "questions": 399
-     },
-     {
       "name": "Electrochemical cells",
       "questions": 346
      },
@@ -4962,6 +4950,18 @@
      {
       "name": "Nernst equation and ECS",
       "questions": 338
+     },
+     {
+      "name": "Conductor and Conductance and Cell constant",
+      "questions": 399
+     },
+     {
+      "name": "Electrolytes and Electrolysis",
+      "questions": 233
+     },
+     {
+      "name": "Faraday’s law of electrolysis",
+      "questions": 413
      },
      {
       "name": "Corrosion",
@@ -5129,12 +5129,12 @@
       "questions": 59
      },
      {
-      "name": "Properties of alcohol",
-      "questions": 822
-     },
-     {
       "name": "Preparation of Phenols",
       "questions": 35
+     },
+     {
+      "name": "Properties of alcohol",
+      "questions": 822
      },
      {
       "name": "Properties of Phenols",
@@ -5249,12 +5249,12 @@
       "questions": 188
      },
      {
-      "name": "Mix Examples-Biomolecules",
-      "questions": 62
-     },
-     {
       "name": "Fats and Lipids",
       "questions": 88
+     },
+     {
+      "name": "Mix Examples-Biomolecules",
+      "questions": 62
      }
     ]
    },
@@ -5492,12 +5492,12 @@
       "questions": 127
      },
      {
-      "name": "Mix Examples of Relation and Function",
-      "questions": 161
-     },
-     {
       "name": "Binary Operation",
       "questions": 41
+     },
+     {
+      "name": "Mix Examples of Relation and Function",
+      "questions": 161
      }
     ]
    },
@@ -5509,12 +5509,12 @@
       "questions": 184
      },
      {
-      "name": "Properties of ITF",
-      "questions": 502
-     },
-     {
       "name": "Domain and Range of ITF",
       "questions": 59
+     },
+     {
+      "name": "Properties of ITF",
+      "questions": 502
      },
      {
       "name": "Mix Examples-ITF",
@@ -5769,6 +5769,10 @@
     "name": "Vector Algebra",
     "topics": [
      {
+      "name": "Basic , Modulus and Algebra of vectors",
+      "questions": 564
+     },
+     {
       "name": "Scalar or Dot product of two vectors and its applications",
       "questions": 895
      },
@@ -5783,10 +5787,6 @@
      {
       "name": "Vector triple product",
       "questions": 102
-     },
-     {
-      "name": "Basic , Modulus and Algebra of vectors",
-      "questions": 564
      },
      {
       "name": "Mix Examples-Vector Algebra",
@@ -5814,12 +5814,12 @@
       "questions": 619
      },
      {
-      "name": "Mix Examples-Co-ordinate Geometry of Three Dimensions",
-      "questions": 71
-     },
-     {
       "name": "Sphere",
       "questions": 44
+     },
+     {
+      "name": "Mix Examples-Co-ordinate Geometry of Three Dimensions",
+      "questions": 71
      }
     ]
    },
@@ -5827,12 +5827,12 @@
     "name": "Linear Programming",
     "topics": [
      {
-      "name": "MCQ based Question",
-      "questions": 103
-     },
-     {
       "name": "Word problem of Linear programming",
       "questions": 139
+     },
+     {
+      "name": "MCQ based Question",
+      "questions": 103
      }
     ]
    },
@@ -6002,12 +6002,12 @@
       "questions": 325
      },
      {
-      "name": "Inheritance of one gene",
-      "questions": 118
-     },
-     {
       "name": "Mendel's law of inheritance",
       "questions": 67
+     },
+     {
+      "name": "Inheritance of one gene",
+      "questions": 118
      },
      {
       "name": "Incomplete dominance",
@@ -6058,12 +6058,12 @@
       "questions": 188
      },
      {
-      "name": "Mix Examples- Principles of Inheritance and Variation",
-      "questions": 194
-     },
-     {
       "name": "Interaction of gene and cytoplasmic inheritance",
       "questions": 78
+     },
+     {
+      "name": "Mix Examples- Principles of Inheritance and Variation",
+      "questions": 194
      }
     ]
    },

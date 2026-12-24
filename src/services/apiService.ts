@@ -409,12 +409,13 @@ export async function fetchFilterOptions(
 
   const filterData: any = await res.json();
 
+  // The server lists chapters and topics in teaching order; keep it.
   const names = (values: unknown) =>
     Array.from(
       new Set(
         (Array.isArray(values) ? values : []).filter((v): v is string => typeof v === "string" && v.trim() !== "")
       )
-    ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    );
   const counts = (value: unknown) =>
     value && typeof value === "object" ? (value as Record<string, number>) : undefined;
 
