@@ -59,3 +59,36 @@ export function endsText(endsAt: string, now = new Date()): string {
 
 /** A row's words for a screen reader. */
 export const rowLabel = (row: LeagueRow) => `${row.you ? 'You, ' : ''}rank ${row.rank}, ${row.name}, level ${row.level} ${row.title}, ${row.xp} XP this week.`;
+
+// ─── Teachers' view (papers GET /api/teacher/league) ──────────────────────────
+// Everyone with XP this week, students who hid from batchmates marked (rank 0), no "you".
+
+export type TeacherLeagueRow = LeagueRow & { hidden?: boolean };
+
+export type TeacherLeagueView =
+  | {
+      available: true;
+      board: LeagueBoard;
+      boardName: string;
+      week: string;
+      endsAt: string;
+      /** Visible students with XP. */
+      members: number;
+      top: TeacherLeagueRow[];
+    }
+  | { available: false; reason: 'off' | 'not-on-board' };
+
+/** "12 students earned XP this week · 2 hidden from batchmates". */
+export function teacherSummary(view: TeacherLeagueView, week: 'this' | 'last'): string {
+  if (!view.available) {
+    return view.reason === 'off' ? 'Leaderboards are off for your tuition.' : "This batch has no class & exam board: set the batch's program and class first.";
+  }
+  const hidden = view.top.filter((r) => r.hidden).length;
+  const total = view.top.length;
+  if (!total) return week === 'last' ? 'Nobody earned XP last week.' : 'Nobody has earned XP this week yet.';
+  const when = week === 'last' ? 'last week' : 'this week';
+  return `${total} student${total === 1 ? '' : 's'} earned XP ${when}${hidden ? ` · ${hidden} hidden from batchmates` : ''}`;
+}
+
+/** A row's rank text for teachers: "#3", or "Hidden" for a student batchmates don't see. */
+export const teacherRank = (row: TeacherLeagueRow) => (row.hidden ? 'Hidden' : `#${row.rank}`);

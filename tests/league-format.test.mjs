@@ -2,7 +2,7 @@
 // the board isn't up, last week, the closing day.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { endsText, lastWeekLine, leagueLine, rowLabel } from '../src/engagement/league-format.ts';
+import { endsText, lastWeekLine, leagueLine, rowLabel, teacherRank, teacherSummary } from '../src/engagement/league-format.ts';
 
 const view = (me, extra = {}) => ({ available: true, board: 'batch', boardName: 'NEET A', week: '2026-W52', endsAt: '2026-12-27T18:29:59.999Z', members: 12, shown: true, top: [], me, lastWeek: null, boards: [], ...extra });
 
@@ -29,4 +29,16 @@ test('last week and the closing day', () => {
 
 test('rows read well on a screen reader', () => {
   assert.equal(rowLabel({ rank: 2, name: 'Riya', level: 12, title: 'Compound', xp: 410, you: false }), 'rank 2, Riya, level 12 Compound, 410 XP this week.');
+});
+
+test('teachers: who earned XP, who is hidden, and the off / no-board cases', () => {
+  const teacher = (top) => ({ available: true, board: 'batch', boardName: 'NEET A', week: '2026-W52', endsAt: '2026-12-27T18:29:59.999Z', members: top.filter((r) => !r.hidden).length, top });
+  const row = (rank, hidden = false) => ({ rank, name: `S${rank}`, level: 3, title: 'Atom', xp: 100 - rank, you: false, hidden });
+  assert.equal(teacherSummary(teacher([row(1), row(0, true), row(2)]), 'this'), '3 students earned XP this week · 1 hidden from batchmates');
+  assert.equal(teacherSummary(teacher([row(1)]), 'last'), '1 student earned XP last week');
+  assert.equal(teacherSummary(teacher([]), 'this'), 'Nobody has earned XP this week yet.');
+  assert.equal(teacherSummary({ available: false, reason: 'off' }, 'this'), 'Leaderboards are off for your tuition.');
+  assert.match(teacherSummary({ available: false, reason: 'not-on-board' }, 'this'), /set the batch's program and class/);
+  assert.equal(teacherRank(row(2)), '#2');
+  assert.equal(teacherRank(row(0, true)), 'Hidden');
 });

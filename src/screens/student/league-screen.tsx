@@ -118,7 +118,7 @@ export function LeagueScreen() {
 const styles = StyleSheet.create({
   headline: { fontSize: 17, fontWeight: '700', marginBottom: 4 },
   xp: { fontSize: 15, fontWeight: '700' },
-  flush: { paddingVertical: 0, paddingHorizontal: 0 },
+  flush: { paddingVertical: 4 },
   setting: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   settingTitle: { fontSize: 15, fontWeight: '600', marginBottom: 2 },
   flex: { flex: 1 },

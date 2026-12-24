@@ -18,7 +18,7 @@ export function LeagueCard({ version }: { version: number }) {
   if (!data.available && data.reason === 'off') return null;
   if (!data.available && !data.boards?.length) return null;
   return (
-    <Card style={{ paddingVertical: 0, paddingHorizontal: 0 }}>
+    <Card style={{ paddingVertical: 4 }}>
       <ListRow
         icon={{ ios: 'trophy', android: 'emoji_events' }}
         title="League"

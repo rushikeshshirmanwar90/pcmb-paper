@@ -116,6 +116,12 @@ export const BatchDetailsScreen = tuitionOnly(function BatchDetailsScreen({ batc
             batch.classes.classes ? `${plural(batch.classes.classes, 'class', 'classes')} · ${formatMinutes(batch.classes.weeklyMinutes)} a week` : 'Each subject’s days and times'
           }
           onPress={() => router.push(batchHref(batchId, 'schedule'))}
+        />
+        <ActionRow
+          icon={{ ios: 'trophy', android: 'emoji_events' }}
+          title="League"
+          subtitle="This week's leaderboards: effort, never marks"
+          onPress={() => router.push(batchHref(batchId, 'league'))}
           last
         />
       </Card>

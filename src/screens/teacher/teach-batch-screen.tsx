@@ -8,11 +8,12 @@ import { StackScreen } from '@/components/stack-screen';
 import { PROGRAM_LABELS, programOf } from '@/constants/school';
 import { useDataVersion } from '@/context/data-version';
 import { BatchAnalysisSection } from '@/screens/shared/batch-analysis';
+import { BatchLeagueSection } from '@/screens/shared/batch-league';
 import { SyllabusProgressView } from '@/screens/shared/syllabus-progress';
 import { dateTimeLabel, dayLabel, schoolApi, type TestSummary } from '@/services/school-api';
 import { describeSchedule } from '@/services/tuition-api';
 
-type BatchViewKey = 'syllabus' | 'students' | 'tests';
+type BatchViewKey = 'syllabus' | 'students' | 'tests' | 'league';
 /** The view each batch was last left on (this session), so coming back lands there. */
 const lastView = new Map<string, BatchViewKey>();
 
@@ -20,14 +21,15 @@ const VIEWS: { value: BatchViewKey; label: string }[] = [
   { value: 'syllabus', label: 'Syllabus' },
   { value: 'students', label: 'Students' },
   { value: 'tests', label: 'Tests' },
+  { value: 'league', label: 'League' },
 ];
 
 /**
  * One batch a teacher teaches, as a page (it was a sheet holding further
  * sheets): who and when at the top, then three views of the batch: Syllabus
  * (tick what was covered, right here), Students (their analysis) and Tests
- * (this batch's tests, and Set a test with the batch already picked).
- * Room for a fourth view, Engagement, in Phase 5.
+ * (this batch's tests, and Set a test with the batch already picked) and League
+ * (this week's leaderboards: effort, for shout-outs).
  */
 export function TeachBatchScreen({ batchId }: { batchId: string }) {
   const palette = usePalette();
@@ -82,6 +84,8 @@ export function TeachBatchScreen({ batchId }: { batchId: string }) {
             )
           ) : view === 'students' ? (
             <BatchAnalysisSection batchId={batch.id} />
+          ) : view === 'league' ? (
+            <BatchLeagueSection batchId={batch.id} />
           ) : (
             <BatchTests batchId={batch.id} />
           )}
