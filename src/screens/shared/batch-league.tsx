@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Text } from '@/components/app-text';
-import { Badge, Card, EmptyView, ErrorView, ListRow, Muted, Segmented, SkeletonRows, useLoad, usePalette } from '@/components/kit';
+import { Card, EmptyView, ErrorView, Muted, SectionTitle, Segmented, SkeletonRows, StatGrid, StatTile, useLoad, usePalette } from '@/components/kit';
 import { StackScreen } from '@/components/stack-screen';
 import { useDataVersion } from '@/context/data-version';
-import { endsText, teacherRank, teacherSummary, type LeagueBoard } from '@/engagement/league-format';
+import { endsText, quietLine, teacherSummary, type LeagueBoard } from '@/engagement/league-format';
+import { BoardRow } from '@/screens/student/league-screen';
 import { engagementApi } from '@/services/engagement-api';
 
 const BOARDS: { value: LeagueBoard; label: string }[] = [
@@ -17,10 +18,11 @@ const WEEKS: { value: 'this' | 'last'; label: string }[] = [
 ];
 
 /**
- * A batch's weekly leaderboards for its teachers and the tuition (papers GET /api/teacher/league):
- * the batch, or every batch of the same program and class. Everyone who earned XP is listed, students
- * who hid from batchmates included and marked. XP is effort (practice, fixed mistakes, tests), never
- * marks: it is for shout-outs and spotting who has gone quiet, not for ranking ability.
+ * A batch's weekly leaderboards for its teachers and the tuition (papers GET /api/teacher/league).
+ * The batch board leads with what a teacher acts on: how many practised, and who went quiet (no XP
+ * this week), then the board. The class & exam board covers every batch of the same program and
+ * class. Students who hid from batchmates are listed and marked. XP is effort, never marks: for
+ * shout-outs and reaching out early, not for ranking ability.
  */
 export function BatchLeagueSection({ batchId }: { batchId: string }) {
   const palette = usePalette();
@@ -28,6 +30,8 @@ export function BatchLeagueSection({ batchId }: { batchId: string }) {
   const [board, setBoard] = useState<LeagueBoard>('batch');
   const [week, setWeek] = useState<'this' | 'last'>('this');
   const { data, error, loading, reload } = useLoad(() => engagementApi.teacherLeague(batchId, board, week), [batchId, board, week, version]);
+  const activity = data?.available ? data.activity : null;
+  const when = week === 'last' ? 'last week' : 'this week';
 
   return (
     <>
@@ -43,31 +47,32 @@ export function BatchLeagueSection({ batchId }: { batchId: string }) {
         </Card>
       ) : data && data.available ? (
         <>
-          <Card>
-            <Text style={[styles.headline, { color: palette.foreground }]} accessibilityRole="header">
-              {data.boardName}
-            </Text>
-            <Muted>
-              {teacherSummary(data, week)}
-              {week === 'this' ? ` · ${endsText(data.endsAt)}` : ''}
-            </Muted>
-          </Card>
+          {activity ? (
+            <>
+              <StatGrid>
+                <StatTile label={`Practised ${when}`} value={`${activity.active}/${activity.students}`} icon={{ ios: 'person.3', android: 'groups' }} tone="primary" />
+                <StatTile label="Batch XP" value={activity.totalXp.toLocaleString('en-IN')} icon={{ ios: 'bolt', android: 'bolt' }} tone="success" />
+                <StatTile label="Hidden" value={activity.hidden} icon={{ ios: 'eye.slash', android: 'visibility_off' }} tone="neutral" />
+              </StatGrid>
+              {activity.quiet.length ? (
+                <Card style={{ backgroundColor: palette.warningSoft, borderColor: palette.warningBorder }}>
+                  <Text style={[styles.quietTitle, { color: palette.warningInk }]}>Quiet {when}: {activity.quiet.length}</Text>
+                  <Text style={[styles.quietNames, { color: palette.foreground }]} accessibilityLabel={`No XP ${when}: ${activity.quiet.join(', ')}`}>
+                    {quietLine(activity.quiet, 6)}
+                  </Text>
+                  <Muted>No practice, tests or self-assessments {when}. A word from you brings most students back.</Muted>
+                </Card>
+              ) : (
+                <Muted>Everyone in this batch practised {when}.</Muted>
+              )}
+            </>
+          ) : null}
+
+          <SectionTitle title={data.boardName} action={week === 'this' ? <Muted>{endsText(data.endsAt)}</Muted> : undefined} />
           {data.top.length ? (
-            <Card style={styles.flush}>
+            <Card style={styles.list}>
               {data.top.map((row, i) => (
-                <ListRow
-                  key={`${i}-${row.name}`}
-                  title={row.hidden ? row.name : `${teacherRank(row)}  ${row.name}`}
-                  subtitle={`Level ${row.level} · ${row.title}`}
-                  right={
-                    <View style={styles.right}>
-                      {row.hidden ? <Badge label="Hidden" /> : null}
-                      <Text style={[styles.xp, { color: palette.foreground }]}>{row.xp} XP</Text>
-                    </View>
-                  }
-                  last={i === data.top.length - 1}
-                  accessibilityLabel={`${row.hidden ? 'Hidden from batchmates' : `Rank ${row.rank}`}, ${row.name}, level ${row.level} ${row.title}, ${row.xp} XP`}
-                />
+                <BoardRow key={`${i}-${row.name}`} row={{ ...row, you: false }} hidden={row.hidden} />
               ))}
             </Card>
           ) : (
@@ -75,7 +80,7 @@ export function BatchLeagueSection({ batchId }: { batchId: string }) {
               <EmptyView icon={{ ios: 'person.3', android: 'groups' }} title="No XP yet" text="Students earn XP by practising, fixing mistakes, self-assessments and tests." />
             </Card>
           )}
-          <Muted>XP counts effort, not marks. Students see only the top 10 and themselves; those who hid see their own rank only. XP earned between midnight and 5 am isn’t counted.</Muted>
+          <Muted>XP counts effort, not marks. Students see only the top 10 and themselves; those who hid see only their own rank.</Muted>
         </>
       ) : null}
     </>
@@ -92,8 +97,7 @@ export function BatchLeagueScreen({ batchId }: { batchId: string }) {
 }
 
 const styles = StyleSheet.create({
-  headline: { fontSize: 17, fontWeight: '700', marginBottom: 4 },
-  xp: { fontSize: 15, fontWeight: '700' },
-  right: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  flush: { paddingVertical: 4 },
+  list: { paddingVertical: 6, paddingHorizontal: 6, gap: 2 },
+  quietTitle: { fontSize: 15, fontWeight: '800', marginBottom: 4 },
+  quietNames: { fontSize: 15, fontWeight: '600', marginBottom: 6 },
 });
