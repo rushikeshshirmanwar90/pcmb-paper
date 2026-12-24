@@ -225,6 +225,8 @@ export type PyqAnswerResult = {
   explanationDiagramUrls: string[];
   /** The student's progress after this answer (servers with engagement; null if it failed there). */
   engagement?: EngagementField | null;
+  /** Learn & check, when the answer counted toward one (the topic's explanation was opened today). */
+  learnCheck?: { answered: number; needed: number; done: boolean; engagement: EngagementField | null } | null;
 };
 
 
@@ -433,11 +435,12 @@ export const studentApi = {
     api<{ attempt: Attempt; questions: TestQuestion[] }>(`/tests/${id}/events`, { method: 'POST', body: { type: 'away', awayMs, answers, resumeVersion } }),
 
   /** The answer's XP goes to the progress store, tagged "pyq:<id>" (topic practice adds up its session's XP from it). */
-  answerPyq: (questionId: string, selected: string) =>
+  /** `learningCell`: the topic's Learn page id, so the answer can count toward a Learn & check. */
+  answerPyq: (questionId: string, selected: string, learningCell?: string | null) =>
     withEngagement(
       api<PyqAnswerResult>('/pyq/answer', {
         method: 'POST',
-        body: { questionId, selected },
+        body: { questionId, selected, ...(learningCell ? { learningCell } : {}) },
       }),
       `pyq:${questionId}`
     ),

@@ -54,6 +54,8 @@ import { StillOwls } from '@/design/owl-motion';
 import { QuestionBottomBar, QuestionChips, QuestionPage, QuestionPageTurn, QuestionTopBar, useQuestionTurn } from '@/design/owl-exam';
 import { engagementStore } from '@/engagement/engagement-store';
 import { addSessionAward, sessionReasons, type SessionXp } from '@/engagement/xp-plan';
+import { learnCheckLine, type LearnCheckProgress } from '@/engagement/learn-check';
+import { checkCellOf } from '@/features/syllabus/learning-node';
 import { XpCard, XpCelebration } from '@/screens/student/xp-card';
 
 /** A checked answer, as the server marked and saved it. */
@@ -146,6 +148,8 @@ function PracticeSheetBody({
   const [sessionXp, setSessionXp] = useState<SessionXp | null>(null);
   /** The session's XP as it stood when the popup last showed it (the next popup shows only what's new since). */
   const [xpShown, setXpShown] = useState<SessionXp | null>(null);
+  /** Learn & check on this topic (after its explanation was opened today), and the bonus once it completes. */
+  const [check, setCheck] = useState<{ progress: LearnCheckProgress; bonus: number | null } | null>(null);
   /** Questions skipped this session; answering one later takes it off. */
   const [skipped, setSkipped] = useState<Set<string>>(() => new Set());
 
@@ -232,7 +236,8 @@ function PracticeSheetBody({
     setSaving(true);
     setError(null);
     try {
-      const r = await studentApi.answerPyq(q._id, selected);
+      const cell = user ? checkCellOf(node, user) : null;
+      const r = await studentApi.answerPyq(q._id, selected, cell);
       if (r.saved === false) throw new Error("The server didn't keep this answer.");
       // Compared with what was saved before: earlier this session, else when the questions loaded.
       onAnswered?.({ standard: q.standard, chapter: q.chapter, topic: q.topic }, answerDelta(results[q._id] ?? q.mine, r));
@@ -240,6 +245,12 @@ function PracticeSheetBody({
       // The award this answer earned (student-api tags it "pyq:<id>"), added to the session's XP.
       const award = engagementStore.get().lastAward;
       setSessionXp((prev) => addSessionAward(prev, award, `pyq:${q._id}`));
+      if (r.learnCheck) {
+        const bonus = r.learnCheck.engagement?.enabled ? r.learnCheck.engagement.xpAwarded : null;
+        setCheck((prev) => ({ progress: r.learnCheck!, bonus: bonus ?? prev?.bonus ?? null }));
+        // The bonus is its own award: published after the answer's, so the session still adds up the answers.
+        if (r.learnCheck.engagement) engagementStore.publish(r.learnCheck.engagement, engagementStore.get().owner, `learn:${cell}`);
+      }
       setResults((prev) => ({
         ...prev,
         [q._id]: { selected: r.selected, correct: r.correct, correctAnswer: r.correctAnswer, explanation: r.explanation, explanationDiagramUrls: r.explanationDiagramUrls ?? [] },
@@ -321,6 +332,7 @@ function PracticeSheetBody({
               live
             />
           </Rise>
+          {check ? <Muted>{learnCheckLine(check.progress, check.bonus)}</Muted> : null}
           <View style={styles.solution}>
             <SectionTitle title="Explanation" />
             {done.explanation ? (

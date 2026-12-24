@@ -9,6 +9,8 @@ import * as topic from '../src/screens/student/topic-practice.ts';
 import * as session from '../src/screens/student/practice-session.ts';
 import { readPracticeDrafts } from '../src/screens/student/practice-drafts.ts';
 import * as xpPlan from '../src/engagement/xp-plan.ts';
+import * as learnCheck from '../src/engagement/learn-check.ts';
+import * as learningNode from '../src/features/syllabus/learning-node.ts';
 function harness({ owl = false } = {}) {
   let cursor = 0;
   const hooks = [], calls = [], waiting = [];
@@ -43,6 +45,7 @@ function harness({ owl = false } = {}) {
       useQuestionTurn: () => ({ turning: { current: false }, animates: false, begin() {}, turn: null }),
     },
     '@/engagement/engagement-store': { engagementStore: { get: () => ({ lastAward: null }) } }, '@/engagement/xp-plan': xpPlan,
+    '@/engagement/learn-check': learnCheck, '@/features/syllabus/learning-node': learningNode,
     '@/screens/student/xp-card': { XpCard: 'XpCard', XpCelebration: 'XpCelebration' },
   };
   const { outputText } = ts.transpileModule(readFileSync(new URL('../src/screens/student/topic-practice-sheet.tsx', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true } });

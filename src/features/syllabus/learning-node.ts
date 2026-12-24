@@ -56,6 +56,21 @@ export function roadmapNode(version: string, subject: string, row: { standard: s
 
 export const nodeId = (n: LearningNode) => JSON.stringify([n.version, n.subject, n.standard, n.chapter, n.topic, n.subtopic]);
 
+/**
+ * The Learn page id of what a practice session is on, sent with each answer for Learn & check: the AI study plan's
+ * cell when it opened the session, else the topic's own id (the same one the Learn page explains).
+ * null for a whole chapter or a class the Learn page doesn't cover.
+ */
+export function checkCellOf(
+  node: { subject: string; standard: string; chapter: string; topic?: string | null; learningCell?: string },
+  user: { program?: string | null; track?: string | null }
+): string | null {
+  if (node.learningCell) return node.learningCell;
+  if (!node.topic) return null;
+  const learning = roadmapNode(syllabusVersionOf(user), node.subject, { standard: node.standard, chapter: node.chapter }, node.topic);
+  return learning ? nodeId(learning) : null;
+}
+
 /** What the screen shows: the topic, or the chapter when the whole chapter is the unit. */
 export const nodeTitle = (n: LearningNode) => n.topic || n.chapter;
 
