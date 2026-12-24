@@ -107,6 +107,7 @@ describe('progress header numbers', () => {
     assert.equal(levelFill({ ...me().xp, progress: 1.4 }), 1);
     assert.equal(levelFill({ ...me().xp, progress: Number.NaN }), 0);
     assert.equal(levelCaption(me().xp), '60 XP to L3');
+    assert.equal(levelCaption({ ...me().xp, title: 'Atom' }), 'Atom · 60 XP to L3', 'XP v2 servers name the level');
   });
 
   test('every chip has words for a screen reader', () => {
@@ -116,6 +117,7 @@ describe('progress header numbers', () => {
     assert.equal(goalLabel(me().today), "Today's goal: 60 of 100 XP.");
     assert.equal(goalLabel({ ...me().today, xp: 120, goalMet: true }), "Today's goal done: 120 of 100 XP.");
     assert.equal(levelLabel(me().xp), 'Level 2, 60 XP to level 3.');
+    assert.equal(levelLabel({ ...me().xp, title: 'Atom' }), 'Level 2 (Atom), 60 XP to level 3.');
     assert.equal(streakCaption({ ...me().streak, current: 0 }), 'No streak yet');
   });
 

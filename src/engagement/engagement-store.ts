@@ -11,6 +11,8 @@ export interface MeSnapshot {
   xp: {
     total: number;
     level: number;
+    /** The level's title ("Molecule"); servers before XP v2 don't send it. */
+    title?: string;
     levelStartXp: number;
     nextLevelXp: number;
     intoLevel: number;
@@ -22,8 +24,33 @@ export interface MeSnapshot {
   streak: { current: number; longest: number; freezes: number; maxFreezes: number; securedToday: boolean };
 }
 
+/**
+ * How the server made an award (papers XpEvent.breakdown): difficulty, level factor,
+ * guards. Servers before XP v2, and v1 tuitions, send little or nothing.
+ */
+export interface AwardBreakdown {
+  base?: number;
+  difficulty?: 'Easy' | 'Medium' | 'Hard';
+  correct?: boolean;
+  level?: number;
+  /** Share of the full XP paid at the student's level (1 = full). */
+  levelFactor?: number;
+  guessGuard?: boolean;
+  speedGuard?: boolean;
+  capped?: boolean;
+}
+
 /** The `engagement` field of a learning response (null when gamification failed on the server). */
-export type EngagementField = { enabled: true; xpAwarded: number; duplicate: boolean; me: MeSnapshot } | { enabled: false };
+export type EngagementField =
+  | {
+      enabled: true;
+      xpAwarded: number;
+      duplicate: boolean;
+      me: MeSnapshot;
+      levelUp?: { from: number; to: number; title: string } | null;
+      breakdown?: AwardBreakdown | null;
+    }
+  | { enabled: false };
 
 /**
  * The last award a learning response reported, so a result screen can show
@@ -37,6 +64,8 @@ export interface LastAward {
   duplicate: boolean;
   before: MeSnapshot | null;
   after: MeSnapshot;
+  /** How the server made it, when it said (XP v2). */
+  breakdown?: AwardBreakdown | null;
 }
 
 /** GET /api/engagement/me */
@@ -115,7 +144,7 @@ export function createEngagementStore() {
       seq++;
       set(
         field.enabled
-          ? { ...state, enabled: true, me: field.me, status: 'ready', error: null, offline: false, lastAward: { source, xpAwarded: field.xpAwarded, duplicate: field.duplicate, before: state.me, after: field.me } }
+          ? { ...state, enabled: true, me: field.me, status: 'ready', error: null, offline: false, lastAward: { source, xpAwarded: field.xpAwarded, duplicate: field.duplicate, before: state.me, after: field.me, breakdown: field.breakdown ?? null } }
           : { ...state, enabled: false, me: null, status: 'ready', error: null, offline: false, lastAward: null }
       );
     },

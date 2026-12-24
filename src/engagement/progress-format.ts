@@ -36,8 +36,8 @@ export function goalLabel(today: MeSnapshot['today']) {
 }
 
 export function levelLabel(xp: MeSnapshot['xp']) {
-  return `Level ${xp.level}, ${xp.toNext} XP to level ${xp.level + 1}.`;
+  return `Level ${xp.level}${xp.title ? ` (${xp.title})` : ''}, ${xp.toNext} XP to level ${xp.level + 1}.`;
 }
 
-/** "140 XP to L4" */
-export const levelCaption = (xp: MeSnapshot['xp']) => `${xp.toNext} XP to L${xp.level + 1}`;
+/** "140 XP to L4", or "Molecule · 140 XP to L6" when the server names the level. */
+export const levelCaption = (xp: MeSnapshot['xp']) => `${xp.title ? `${xp.title} · ` : ''}${xp.toNext} XP to L${xp.level + 1}`;

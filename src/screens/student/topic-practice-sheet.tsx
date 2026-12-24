@@ -53,7 +53,7 @@ import { OwlChip, OwlIconButton } from '@/design/owl-kit';
 import { StillOwls } from '@/design/owl-motion';
 import { QuestionBottomBar, QuestionChips, QuestionPage, QuestionPageTurn, QuestionTopBar, useQuestionTurn } from '@/design/owl-exam';
 import { engagementStore } from '@/engagement/engagement-store';
-import { addSessionAward, type SessionXp } from '@/engagement/xp-plan';
+import { addSessionAward, sessionReasons, type SessionXp } from '@/engagement/xp-plan';
 import { XpCard, XpCelebration } from '@/screens/student/xp-card';
 
 /** A checked answer, as the server marked and saved it. */
@@ -487,7 +487,7 @@ function PracticeSheetBody({
               awarded={sessionXp.total}
               before={sessionXp.before}
               after={sessionXp.after}
-              reasons={[{ label: 'Practice questions', sub: `From ${sessionXp.answers} answer${sessionXp.answers === 1 ? '' : 's'} this session`, value: sessionXp.total }]}
+              reasons={sessionReasons(sessionXp)}
             />
             {sessionXp.total !== (xpShown?.total ?? 0) ? (
               <XpCelebration
@@ -495,13 +495,7 @@ function PracticeSheetBody({
                 awarded={sessionXp.total - (xpShown?.total ?? 0)}
                 before={xpShown ? xpShown.after : sessionXp.before}
                 after={sessionXp.after}
-                reasons={[
-                  {
-                    label: 'Practice questions',
-                    sub: `From ${sessionXp.answers - (xpShown?.answers ?? 0)} answer${sessionXp.answers - (xpShown?.answers ?? 0) === 1 ? '' : 's'}`,
-                    value: sessionXp.total - (xpShown?.total ?? 0),
-                  },
-                ]}
+                reasons={sessionReasons(sessionXp, xpShown)}
                 onClose={() => setXpShown(sessionXp)}
               />
             ) : null}

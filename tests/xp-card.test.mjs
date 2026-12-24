@@ -3,7 +3,7 @@
 //   node --experimental-strip-types --test tests/xp-card.test.mjs
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { addSessionAward, barPercent, planXp, signed } from '../src/engagement/xp-plan.ts';
+import { addSessionAward, barPercent, planXp, sessionReasons, signed } from '../src/engagement/xp-plan.ts';
 import { createEngagementStore } from '../src/engagement/engagement-store.ts';
 
 /** A level-range snapshot as the server sends it. */
@@ -131,6 +131,32 @@ describe('session XP (topic practice)', () => {
     assert.equal(addSessionAward(s, award('pyq:b', 10, 690, 700, true), 'pyq:b'), s);
     assert.equal(addSessionAward(s, award('pyq:b', 0, 690, 690), 'pyq:b'), s);
     assert.equal(addSessionAward(null, null, 'pyq:a'), null);
+  });
+  test('XP v2: one row per difficulty, Hard first, with the level factor when it is below full', () => {
+    const v2 = (source, xpAwarded, before, after, breakdown) => ({ ...award(source, xpAwarded, before, after), breakdown });
+    let s = addSessionAward(null, v2('pyq:a', 6, 600, 606, { difficulty: 'Easy', levelFactor: 0.6 }), 'pyq:a');
+    s = addSessionAward(s, v2('pyq:b', 24, 606, 630, { difficulty: 'Hard', levelFactor: 1 }), 'pyq:b');
+    s = addSessionAward(s, v2('pyq:c', 24, 630, 654, { difficulty: 'Hard', levelFactor: 1 }), 'pyq:c');
+    assert.deepEqual(sessionReasons(s), [
+      { label: 'Hard questions', sub: '2 answers', value: 48 },
+      { label: 'Easy questions', sub: '1 answer · Easy pays 60% at your level', value: 6 },
+    ]);
+    // The popup shows only what came after the last one it showed.
+    const shown = s;
+    s = addSessionAward(s, v2('pyq:d', 16, 654, 670, { difficulty: 'Medium', levelFactor: 1 }), 'pyq:d');
+    assert.deepEqual(sessionReasons(s, shown), [{ label: 'Medium questions', sub: '1 answer', value: 16 }]);
+  });
+  test('without difficulties from the server: one Practice questions row, as before', () => {
+    let s = addSessionAward(null, award('pyq:a', 10, 680, 690), 'pyq:a');
+    s = addSessionAward(s, award('pyq:b', 15, 690, 705), 'pyq:b');
+    assert.deepEqual(sessionReasons(s), [{ label: 'Practice questions', sub: 'From 2 answers this session', value: 25 }]);
+    assert.deepEqual(sessionReasons(s, addSessionAward(null, award('pyq:a', 10, 680, 690), 'pyq:a')), [{ label: 'Practice questions', sub: 'From 1 answer', value: 15 }]);
+  });
+  test('the store keeps the breakdown of the last award', () => {
+    const store = createEngagementStore();
+    store.reset('s1');
+    store.publish({ enabled: true, xpAwarded: 16, duplicate: false, me: { enabled: true, ...snap(760) }, breakdown: { difficulty: 'Medium', levelFactor: 1 } }, 's1', 'pyq:q1');
+    assert.deepEqual(store.get().lastAward.breakdown, { difficulty: 'Medium', levelFactor: 1 });
   });
   test('a drop is added too (the card then plays the decrease)', () => {
     const s = addSessionAward(null, award('pyq:a', -5, 680, 675), 'pyq:a');

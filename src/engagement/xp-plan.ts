@@ -49,8 +49,23 @@ export function planXp(before: Xp | null, after: Xp, awarded: number): XpPlan {
   return { start, end, awarded, pre, main, levelUp, loss: awarded < 0 };
 }
 
-/** XP added up over a session (topic practice): the progress before its first award, after its latest, the total. */
-export type SessionXp = { before: Xp | null; after: Xp; total: number; answers: number };
+/** One difficulty's share of a session: answers awarded and their XP. */
+export type DifficultyTally = { answers: number; xp: number };
+
+/**
+ * XP added up over a session (topic practice): the progress before its first award, after its
+ * latest, the total. With XP v2 the server says each award's difficulty, so the session also keeps
+ * a tally per difficulty and whether any award was paid at less than full (the level factor).
+ */
+export type SessionXp = {
+  before: Xp | null;
+  after: Xp;
+  total: number;
+  answers: number;
+  byDifficulty?: Partial<Record<'Easy' | 'Medium' | 'Hard', DifficultyTally>>;
+  /** The lowest level factor seen this session, per difficulty (only those below 1). */
+  reduced?: Partial<Record<'Easy' | 'Medium' | 'Hard', number>>;
+};
 
 /**
  * Adds one answer's award to the session, when it is that answer's (`source`),
@@ -58,12 +73,50 @@ export type SessionXp = { before: Xp | null; after: Xp; total: number; answers: 
  */
 export function addSessionAward(session: SessionXp | null, award: LastAward | null, source: string): SessionXp | null {
   if (!award || award.source !== source || award.duplicate || award.xpAwarded === 0) return session;
-  return {
+  const next: SessionXp = {
     before: session ? session.before : award.before?.xp ?? null,
     after: award.after.xp,
     total: (session?.total ?? 0) + award.xpAwarded,
     answers: (session?.answers ?? 0) + 1,
   };
+  const d = award.breakdown?.difficulty;
+  if (d || session?.byDifficulty) {
+    const tally = { ...session?.byDifficulty };
+    if (d) tally[d] = { answers: (tally[d]?.answers ?? 0) + 1, xp: (tally[d]?.xp ?? 0) + award.xpAwarded };
+    next.byDifficulty = tally;
+  }
+  const factor = award.breakdown?.levelFactor;
+  const reduced = { ...session?.reduced };
+  if (d && typeof factor === 'number' && factor < 1) reduced[d] = Math.min(reduced[d] ?? 1, factor);
+  if (Object.keys(reduced).length) next.reduced = reduced;
+  return next;
+}
+
+const DIFFICULTIES = ['Hard', 'Medium', 'Easy'] as const;
+const plural = (n: number) => `${n} answer${n === 1 ? '' : 's'}`;
+
+/**
+ * The XP card's rows for a session, or for what it added since `since` (the popup shows only the
+ * new part): one row per difficulty, Hard first, when the server said the difficulties; otherwise
+ * one "Practice questions" row. A row paid at less than full says so ("Easy pays 60% at your level").
+ */
+export function sessionReasons(session: SessionXp, since: SessionXp | null = null): { label: string; sub?: string; value: number }[] {
+  const answers = session.answers - (since?.answers ?? 0);
+  const total = session.total - (since?.total ?? 0);
+  const parts = DIFFICULTIES.map((d) => ({
+    d,
+    n: (session.byDifficulty?.[d]?.answers ?? 0) - (since?.byDifficulty?.[d]?.answers ?? 0),
+    xp: (session.byDifficulty?.[d]?.xp ?? 0) - (since?.byDifficulty?.[d]?.xp ?? 0),
+  })).filter((p) => p.n > 0);
+  const rows = parts.map(({ d, n, xp }) => {
+    const factor = session.reduced?.[d];
+    return { label: `${d} questions`, sub: factor !== undefined ? `${plural(n)} · ${d} pays ${Math.round(factor * 100)}% at your level` : plural(n), value: xp };
+  });
+  // Awards from a server that didn't say the difficulty stay in one plain row.
+  const restAnswers = answers - parts.reduce((sum, p) => sum + p.n, 0);
+  const rest = total - parts.reduce((sum, p) => sum + p.xp, 0);
+  if (rows.length && restAnswers <= 0 && rest === 0) return rows;
+  return [...rows, { label: 'Practice questions', sub: `From ${plural(restAnswers)}${since ? '' : ' this session'}`, value: rest }];
 }
 
 /** Where the bar is (0–100) for a live total inside a range; clamped, so totals outside it sit at an end. */
