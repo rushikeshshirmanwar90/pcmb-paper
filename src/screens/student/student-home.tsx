@@ -115,8 +115,6 @@ export function StudentHomeScreen() {
     >
       {/* Streak · today's goal · level: loads on its own, hidden when the tuition has it off. */}
       <ProgressHeader />
-      {/* This week's batch leaderboard in one line; opens the League screen. */}
-      <LeagueCard version={version} />
       <Button label="AI Learning" onPress={() => router.push('/ai-learning' as any)} />
       {loading ? (
         <HomeSkeleton />
@@ -160,6 +158,9 @@ export function StudentHomeScreen() {
 
           {/* Unfinished practice comes back here, unless a test is waiting (the test always wins). */}
           {!toTake.length ? <ContinueCard /> : null}
+
+          {/* The league snapshot: progress, after today's work (Home answers "what now?" first). */}
+          <LeagueCard version={version} />
 
           {/* Today: where the day stands, class by class; the week is a tap away. */}
           {data.batch ? (
