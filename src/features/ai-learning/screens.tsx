@@ -12,6 +12,7 @@ import { useExplanation } from './use-explanation';
 import { ExplanationNotice, ExplanationView } from './explanation-view';
 import { resolveArea } from './navigation';
 import { Action, Copy, Empty, Failure, Label, Loading, Meter, openTopic, Page, QuickLink, StudyCard } from './ui';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 function openAssessment(p: Companion, area?: StudyArea) {
   if (p.student.synthetic) {
@@ -136,7 +137,7 @@ export function WeakScreen() { return <AreasScreen />; }
 export function StrongScreen() { return <AreasScreen strong />; }
 function MistakeCard({ m, area }: { m: Mistake; area: StudyArea }) {
   const [expanded, setExpanded] = useState(false);
-  return <Card><Label>{m.repeatedQuestions.length ? 'REPEATED MISTAKES' : 'REVIEW THIS TOPIC'}</Label><Copy title>{area.title}</Copy><Copy muted>{area.subject} · {area.chapter}</Copy>
+  return <Card><Label>{m.repeatedQuestions.length ? 'REPEATED MISTAKES' : 'REVIEW THIS TOPIC'}</Label><Copy title>{area.title}</Copy><Copy muted>{area.subject} · {syllabusLabel(area.chapter)}</Copy>
     <Copy>{m.repeatedQuestions.length ? 'Some questions were missed more than once. Review your steps and compare them with your notes.' : 'You missed questions here. Revisit the concept and try again.'}</Copy>
     <Action label={expanded ? 'Hide questions' : 'Review missed questions'} onPress={() => setExpanded(v => !v)} />
     {expanded && m.attempts.slice(-5).reverse().map((a,i) => <View key={`${a.at}:${i}`} style={{ gap: 6 }}><Label>{new Date(a.at).toLocaleDateString()}</Label><MathText text={a.questionText || 'Question text is unavailable for this saved attempt.'} /><Copy muted>Your saved answer: {a.selected || 'Not recorded'}</Copy></View>)}
@@ -202,8 +203,8 @@ export function TopicScreen() {
   const { remember } = useResume(p?.student);
   useEffect(() => { if (area) remember(area.key); }, [area, remember]);
   return <Page key={cell || `${subject}|${standard}|${chapter}|${topic}` || 'no-topic'} title="Your Learning Topic" retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : !area ? <><Empty message="This topic is not in the selected student's current plan." /><Action label="Open My Study Roadmap" onPress={() => router.replace('/ai-learning/recommendations')} /></> : <>
-    <Label>{area.priority.toUpperCase()}</Label><Copy title>{area.title}</Copy><Copy muted>{area.subject} · {area.chapter} · {area.foundation ? 'Class 11 revision' : `Class ${area.standard} study profile`}</Copy>
-    {area.topic !== area.title && <Copy muted>{area.topic}</Copy>}
+    <Label>{area.priority.toUpperCase()}</Label><Copy title>{area.title}</Copy><Copy muted>{area.subject} · {syllabusLabel(area.chapter)} · {area.foundation ? 'Class 11 revision' : `Class ${area.standard} study profile`}</Copy>
+    {area.topic !== area.title && <Copy muted>{syllabusLabel(area.topic)}</Copy>}
     {area.understanding ? <Copy>Understanding: {area.understanding.name}. {area.understanding.hint}</Copy> : <Copy muted>More practice needed before we can describe your understanding level here.</Copy>}
     <Copy>{area.reason}</Copy>
     <Copy title>Learning objectives</Copy>
@@ -238,7 +239,7 @@ export function PracticeScreen() {
   const { data: p, error, retry } = useCompanion();
   const area = resolveArea(p?.areas || [], cell);
   return <Page scrollRef={scrollRef} title={mode === 'assessment' ? 'Check Understanding' : 'Practice Questions'} retry={retry}>{error ? <Failure error={error} retry={retry} /> : !p ? <Loading /> : cell && !area ? <Empty message="Choose a topic from your current study plan to practise." /> : area ? <>
-    <Copy title>{area.title}</Copy><Copy muted>{area.subject} · {area.chapter}</Copy>
+    <Copy title>{area.title}</Copy><Copy muted>{area.subject} · {syllabusLabel(area.chapter)}</Copy>
     {p.student.synthetic ? <DemoPractice key={`${p.student.studentId}:${area.key}`} cell={area.key} onNavigate={() => scrollRef.current?.scrollTo({ y: 0, animated: false })} /> : <TopicActions cell={area.key} p={p} />}
   </> : <>
     <Copy>Choose a topic to check the questions available for your next practice.</Copy>{p.priorities.map(a => <StudyCard key={a.key} area={a} />)}

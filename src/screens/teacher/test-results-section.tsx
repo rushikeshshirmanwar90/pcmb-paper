@@ -31,6 +31,7 @@ import { QuestionView } from '@/screens/student/question-view';
 import { StudentPerformanceSheet } from '@/screens/teacher/student-performance-sheet';
 import { STATE_WORDS } from '@/screens/teacher/test-monitor';
 import { schoolApi, type QuestionStatistic, type RankingRow, type TestQuestionCopy, type TestResults, type TestSummary } from '@/services/school-api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /**
  * The results of a completed test: how the batch did, the ranking, which questions
@@ -233,7 +234,7 @@ function QuestionCard({ stat: q, copy }: { stat: QuestionStatistic; copy: TestQu
     <Card>
       <View style={styles.qTop}>
         <Text style={[styles.qHeading, { color: palette.primary }]} numberOfLines={2}>
-          {questionHeading(q)}
+          {questionHeading({ ...q, topic: syllabusLabel(q.topic), chapter: syllabusLabel(q.chapter) })}
         </Text>
         <Text style={[styles.qRate, { color: palette.foreground }]}>{q.correctRate === null ? '–' : percentLabel(q.correctRate)}</Text>
       </View>

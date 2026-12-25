@@ -9,6 +9,7 @@ import ts from 'typescript';
 import {
   BANK_VERSION_PREFIX, findNode, learnHref, nodeId, nodeScope, nodeStandard, nodeTitle, parseNodeId, roadmapNode, schoolStandard, syllabusVersionOf,
 } from '../src/features/syllabus/learning-node.ts';
+import * as syllabusLabelModule from '../src/features/syllabus/syllabus-label.ts';
 
 const JEE = 'unversioned:JEE';
 const NEET = 'unversioned:NEET';
@@ -123,7 +124,7 @@ function load(path, deps) {
   const source = readFileSync(new URL(path, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true } });
   const exports = {};
-  vm.runInNewContext(outputText, { exports, URLSearchParams, JSON, require: key => { assert(key in deps, key); return deps[key]; } });
+  vm.runInNewContext(outputText, { exports, URLSearchParams, JSON, require: key => { if (key === '@/features/syllabus/syllabus-label') return syllabusLabelModule; assert(key in deps, key); return deps[key]; } });
   return exports;
 }
 function flatten(n) {

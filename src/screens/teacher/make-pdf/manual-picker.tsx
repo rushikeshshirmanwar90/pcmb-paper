@@ -7,6 +7,7 @@ import { hasQuestion, LEVELS, MAX_QUESTIONS, questionCount, type Level, type Que
 import { QuestionPreview, questionMeta } from '@/screens/teacher/make-pdf/question-preview';
 import { Footer } from '@/screens/teacher/make-pdf/ui';
 import type { Question } from '@/types/pcmb';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 const PAGE_SIZE = 20;
 const LEVEL_LABELS: Partial<Record<Level, string>> = { Mid: 'Medium' };
@@ -228,6 +229,7 @@ export function ManualPicker({
         <DropdownSelect
           label="Chapter"
           options={chapterOptions}
+          optionLabel={syllabusLabel}
           selected={chapter}
           placeholder={scope.chapters.length ? 'Your chosen chapters' : 'All chapters'}
           onSelect={(value) => setChapter(value === 'All' ? '' : value)}

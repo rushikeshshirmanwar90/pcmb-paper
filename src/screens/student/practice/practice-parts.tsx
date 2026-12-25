@@ -19,6 +19,7 @@ import { dayLabel } from '@/services/school-api';
 import type { PracticeChapter, PracticeStats, PracticeTopic, PracticeTree } from '@/services/student-api';
 import { face } from '@/design/type';
 import { shape } from '@/design/student-shape';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 // The pieces of topic practice (moved from the Practice tab when subject →
 // chapter → topic became pushed screens): a subject's chapters, a chapter's
@@ -77,7 +78,7 @@ export function ChapterList({ tree, onOpen }: { tree: PracticeTree; onOpen: (c: 
               {rows.map((c, i) => (
                 <Row
                   key={chapterId(c)}
-                  title={c.chapter}
+                  title={syllabusLabel(c.chapter)}
                   subtitle={[tree.hasBatch ? coverageLabel(c) : null, countLabel(c)].filter(Boolean).join(' · ')}
                   // Coverage marks only mean something once a batch marks topics as covered.
                   icon={tree.hasBatch ? coverageIcon(c.coveredTopics, c.totalTopics) : undefined}
@@ -113,7 +114,7 @@ export function ChapterView({
       {rows.map((t, i) => (
         <Row
           key={t.topic}
-          title={t.topic}
+          title={syllabusLabel(t.topic)}
           // The section headings say covered or not, so the rows carry no mark of their own.
           subtitle={[t.coveredOn ? `Covered ${dayLabel(t.coveredOn)}` : null, countLabel(t)].filter(Boolean).join(' · ')}
           stats={t}
@@ -127,7 +128,7 @@ export function ChapterView({
     <>
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={[styles.headingTitle, { color: palette.foreground }]}>
-          {chapter.chapter}
+          {syllabusLabel(chapter.chapter)}
         </Text>
         <View style={styles.badges}>
           <Badge label={chapter.standard} tone={chapter.mine ? 'primary' : 'neutral'} />
@@ -192,7 +193,7 @@ export function NodeView({
     <>
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={[styles.headingTitle, { color: palette.foreground }]}>
-          {node.topic ?? (coverage ? ALL_CHAPTER_QUESTIONS : node.chapter)}
+          {syllabusLabel(node.topic ?? (coverage ? ALL_CHAPTER_QUESTIONS : node.chapter))}
         </Text>
         <View style={styles.badges}>
           <Badge label={node.standard} tone="neutral" />
@@ -262,7 +263,7 @@ export function NodeView({
                 <View style={styles.flex}>
                   <Text style={[styles.meta, { color: palette.mutedForeground }]}>{next.kind === 'topic' ? 'Next topic' : 'Next chapter'}</Text>
                   <Text style={[styles.rowTitle, { color: palette.foreground }]} numberOfLines={2}>
-                    {next.topic ?? next.chapter}
+                    {syllabusLabel(next.topic ?? next.chapter)}
                   </Text>
                 </View>
                 <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color={palette.mutedForeground} size={16} />

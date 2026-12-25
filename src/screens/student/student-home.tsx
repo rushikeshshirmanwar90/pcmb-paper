@@ -32,6 +32,7 @@ import { studentApi, type StudentOverview, type TopicStat } from '@/services/stu
 import { formatTime } from '@/services/tuition-api';
 import { face } from '@/design/type';
 import { Neo } from '@/design/tokens';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 const WEAK_ON_HOME = 3;
 
@@ -196,7 +197,7 @@ function homeTips({ test, now, me, weak }: { test: ListedTest | null; now: numbe
     tips.push(me.today.goalMet ? "Today's goal is done. Hoot hoot!" : `Hoot! ${left} XP to today's goal.`);
     if (me.streak.current > 1) tips.push(`${me.streak.current}-day streak. Keep it up!`);
   }
-  if (weak) tips.push(`Try a few PYQs on ${weak.topic || weak.chapter}.`);
+  if (weak) tips.push(`Try a few PYQs on ${syllabusLabel(weak.topic || weak.chapter)}.`);
   tips.push('Small steps, big marks.');
   return tips;
 }
@@ -464,23 +465,23 @@ function NeedsWorkCard({ insight, onPractise }: { insight: StudentOverview['insi
             <Text accessibilityRole="header" style={[t.heading, styles.owlFixTitle, { color: palette.foreground }]}>
               {total} topic{total === 1 ? '' : 's'} to fix
             </Text>
-            <Text style={[styles.meta, { color: palette.mutedForeground }]}>Start with {first.topic || first.chapter}. A few PYQs a day moves it.</Text>
+            <Text style={[styles.meta, { color: palette.mutedForeground }]}>Start with {syllabusLabel(first.topic || first.chapter)}. A few PYQs a day moves it.</Text>
           </View>
-          {practiseFirst ? <Button label="Practise" variant="tonal" size="sm" onPress={practiseFirst} accessibilityLabel={`Practise ${first.topic || first.chapter}`} /> : null}
+          {practiseFirst ? <Button label="Practise" variant="tonal" size="sm" onPress={practiseFirst} accessibilityLabel={`Practise ${syllabusLabel(first.topic || first.chapter)}`} /> : null}
         </View>
       ) : first ? (
         <View style={styles.fixHead}>
           <Text accessibilityRole="header" style={[t.subheading, { color: palette.foreground }]}>
             {total} topic{total === 1 ? '' : 's'} to fix
           </Text>
-          <Text style={[styles.meta, { color: palette.mutedForeground }]}>Start with {first.topic || first.chapter}. A few PYQs a day moves it.</Text>
+          <Text style={[styles.meta, { color: palette.mutedForeground }]}>Start with {syllabusLabel(first.topic || first.chapter)}. A few PYQs a day moves it.</Text>
           {practiseFirst ? (
             <Button
               label="Practise"
               variant="tonal"
               icon={{ ios: 'play.fill', android: 'play_arrow' }}
               onPress={practiseFirst}
-              accessibilityLabel={`Practise ${first.topic || first.chapter}`}
+              accessibilityLabel={`Practise ${syllabusLabel(first.topic || first.chapter)}`}
               style={styles.fixButton}
             />
           ) : null}
@@ -522,7 +523,7 @@ function WeakTopicRow({ stat, onPractise, first }: { stat: TopicStat; onPractise
   const palette = usePalette();
   const owl = useLook().owl;
   const subject = asSubject(stat.subject);
-  const name = stat.topic || stat.chapter;
+  const name = syllabusLabel(stat.topic || stat.chapter);
   // The chapter says the subject well enough on screen; the spoken label names both.
   const where = stat.topic ? stat.chapter : stat.subject;
   const practise = subject && onPractise ? () => onPractise(subject, stat.chapter, stat.topic) : null;
@@ -542,7 +543,7 @@ function WeakTopicRow({ stat, onPractise, first }: { stat: TopicStat; onPractise
       {practise ? <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color={palette.mutedForeground} size={16} /> : null}
     </>
   );
-  const label = `${name}, ${stat.subject}${stat.topic ? `, ${stat.chapter}` : ''}, ${stat.accuracy} percent right so far`;
+  const label = `${name}, ${stat.subject}${stat.topic ? `, ${syllabusLabel(stat.chapter)}` : ''}, ${stat.accuracy} percent right so far`;
   return practise ? (
     <Pressable
       accessibilityRole="button"

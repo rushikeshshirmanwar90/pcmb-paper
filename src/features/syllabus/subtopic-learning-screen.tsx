@@ -23,6 +23,7 @@ import { assessmentHref, practiceSessionHref } from '@/screens/student/practice/
 import { face } from '@/design/type';
 import { findNode, nodeId, nodeScope, nodeTitle, parseNodeId, schoolStandard, syllabusVersionOf, type LearningNode } from './learning-node';
 import { questionLine, readingPointer, type ReadingPointer } from './learning-material';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /**
  * One syllabus unit's learning page (Syllabus → subject → chapter → topic):
@@ -120,11 +121,11 @@ function NodeContent({ node, chapter, topic, unit, fromTest }: { node: LearningN
     <>
       <Card>
         {/* Where this unit sits; wraps rather than truncates so long names stay readable. */}
-        <Text style={[styles.crumbs, { color: palette.mutedForeground }]} accessibilityLabel={`${node.subject}, class ${node.standard}, chapter ${chapter.chapter}`}>
-          {node.subject} › Class {node.standard} › {chapter.chapter}
+        <Text style={[styles.crumbs, { color: palette.mutedForeground }]} accessibilityLabel={`${node.subject}, class ${node.standard}, chapter ${syllabusLabel(chapter.chapter)}`}>
+          {node.subject} › Class {node.standard} › {syllabusLabel(chapter.chapter)}
         </Text>
         <Text accessibilityRole="header" style={[styles.title, { color: palette.foreground }]}>
-          {nodeTitle(node)}
+          {syllabusLabel(nodeTitle(node))}
         </Text>
         {node.topic ? null : <Muted>Whole chapter</Muted>}
         {chapter.marks !== null || topic.level !== 'not-enough' ? (

@@ -28,6 +28,8 @@ export interface DropdownSelectProps {
   counts?: Record<string, number>;
   /** A real choice, not a filter: no "All" row and no clear button, so exactly one option is picked. */
   required?: boolean;
+  /** The text shown for an option, when it isn't the option itself (e.g. syllabusLabel for chapter names). */
+  optionLabel?: (option: string) => string;
 }
 
 const formatCount = (n: number) => n.toLocaleString();
@@ -43,6 +45,7 @@ export function DropdownSelect({
   emptyText,
   counts,
   required = false,
+  optionLabel = (option: string) => option,
 }: DropdownSelectProps) {
   const scheme = useColorScheme();
   const dark = scheme === 'dark';
@@ -68,8 +71,8 @@ export function DropdownSelect({
     const opts = required ? options.filter((o) => o !== 'All') : ['All', ...options.filter((o) => o !== 'All')];
     if (!searchQuery.trim()) return opts;
     const q = searchQuery.toLowerCase();
-    return opts.filter((o) => o.toLowerCase().includes(q));
-  }, [options, required, searchQuery]);
+    return opts.filter((o) => optionLabel(o).toLowerCase().includes(q));
+  }, [optionLabel, options, required, searchQuery]);
 
   const handleSelect = (val: string) => {
     onSelect(val);
@@ -92,7 +95,7 @@ export function DropdownSelect({
       {/* Trigger Button */}
       <Pressable
         accessibilityRole="combobox"
-        accessibilityLabel={`${label}: ${selected || 'All'}`}
+        accessibilityLabel={`${label}: ${selected ? optionLabel(selected) : 'All'}`}
         accessibilityState={{ disabled: isEmpty }}
         disabled={isEmpty}
         onPress={() => setIsOpen(true)}
@@ -125,7 +128,7 @@ export function DropdownSelect({
               },
             ]}
           >
-            {isEmpty ? emptyText : selected || placeholder}
+            {isEmpty ? emptyText : selected ? optionLabel(selected) : placeholder}
           </Text>
         </View>
 
@@ -284,7 +287,7 @@ export function DropdownSelect({
                           },
                         ]}
                       >
-                        {opt === 'All' ? `All (${label})` : opt}
+                        {opt === 'All' ? `All (${label})` : optionLabel(opt)}
                       </Text>
                       {countOf(opt) !== undefined && (
                         <Text style={[styles.countText, { color: palette.mutedForeground }]}>

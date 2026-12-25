@@ -65,6 +65,7 @@ import {
 } from '@/services/student-api';
 import { face } from '@/design/type';
 import { shape } from '@/design/student-shape';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /** Keeps a column readable on tablets: content stays phone-width, centred. */
 export const column = { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' } as const;
@@ -303,7 +304,7 @@ function Intro({
           </View>
           <View style={styles.flex}>
             <Text accessibilityRole="header" style={[styles.heroTitle, { color: palette.foreground }]}>
-              {a.title}
+              {syllabusLabel(a.title)}
             </Text>
             <Text style={[styles.meta, { color: palette.mutedForeground }]}>
               {a.subject} · {mixName(a.mix)}
@@ -331,8 +332,8 @@ function Intro({
         <Card style={styles.listCard}>
           {a.scope.map((s, i) => (
             <View key={`${s.standard}|${s.chapter}`} style={[styles.scopeRow, i < a.scope.length - 1 && { borderBottomWidth: shape.divider, borderBottomColor: palette.border }]}>
-              <Text style={[styles.rowTitle, { color: palette.foreground }]}>{s.chapter}</Text>
-              <Text style={[styles.meta, { color: palette.mutedForeground }]}>{s.topics.length ? s.topics.join(', ') : `Whole chapter · ${s.standard}`}</Text>
+              <Text style={[styles.rowTitle, { color: palette.foreground }]}>{syllabusLabel(s.chapter)}</Text>
+              <Text style={[styles.meta, { color: palette.mutedForeground }]}>{s.topics.length ? s.topics.map(syllabusLabel).join(', ') : `Whole chapter · ${s.standard}`}</Text>
             </View>
           ))}
         </Card>
@@ -571,7 +572,7 @@ function Runner({
   if (!q) {
     return (
       <View style={styles.flex}>
-        <SheetHeader title={a.title} onBack={onLeave} />
+        <SheetHeader title={syllabusLabel(a.title)} onBack={onLeave} />
         <EmptyView icon={{ ios: 'tray', android: 'inbox' }} title="No questions" text="This self-assessment has no questions." />
       </View>
     );
@@ -589,7 +590,7 @@ function Runner({
           paddingTop={10}
           leading={<OwlIconButton icon={{ ios: 'chevron.left', android: 'arrow_back' }} label="Back" onPress={askLeave} />}
           overline={`${a.subject} · Practice test`}
-          title={a.title}
+          title={syllabusLabel(a.title)}
           timer={remaining !== null ? { text: clock(remaining), label: `Time left, ${spokenDuration(remaining)}`, urgent: remaining <= 60 } : null}
           saved={saveState === 'error' ? 'error' : saveState === 'saved' ? 'saved' : 'saving'}
           onRetrySave={() => saverRef.current?.retryNow()}
@@ -694,7 +695,7 @@ function Runner({
   return (
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
       <SheetHeader
-        title={a.title}
+        title={syllabusLabel(a.title)}
         onBack={askLeave}
         trailing={
           remaining !== null && timerColors ? (
@@ -767,7 +768,7 @@ function Runner({
         <StepSlide step={q.index} direction={direction} style={styles.qStep}>
         <View style={styles.qMeta}>
           <Text style={[styles.qMetaText, { color: palette.foreground }]} numberOfLines={1}>
-            Q{current + 1} · {q.chapter || q.subject}
+            Q{current + 1} · {syllabusLabel(q.chapter) || q.subject}
           </Text>
           <Text style={[styles.qMarks, { color: palette.mutedForeground }]}>
             +{a.marksPerQuestion}
@@ -914,7 +915,7 @@ function Result({
         {justSubmitted ? <Notice tone="success" title="Submitted" text="Here's how you did, topic by topic." live /> : null}
         <View>
           <Text accessibilityRole="header" style={[styles.reviewTitle, { color: palette.foreground }]}>
-            {a.title}
+            {syllabusLabel(a.title)}
           </Text>
           <Text style={[styles.meta, { color: palette.mutedForeground }]}>
             {a.subject} · {mixName(a.mix)} · {splitLabel(a.plan)} · {poolLabel(a.pool)}
@@ -949,7 +950,7 @@ function Result({
                   icon={{ ios: 'arrow.counterclockwise', android: 'replay' }}
                   onPress={() => onRetake(needWork.map(toPick))}
                 />
-                <Button label={`Practise ${topicName(needWork[0])}`} variant="tonal" icon={{ ios: 'book', android: 'menu_book' }} onPress={() => onPractise(toPick(needWork[0]))} />
+                <Button label={`Practise ${syllabusLabel(topicName(needWork[0]))}`} variant="tonal" icon={{ ios: 'book', android: 'menu_book' }} onPress={() => onPractise(toPick(needWork[0]))} />
               </View>
             ) : null}
           </>
@@ -1011,12 +1012,12 @@ function Result({
             {topicFilter ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Showing ${topicName(topicFilter)} only. Show every topic`}
+                accessibilityLabel={`Showing ${syllabusLabel(topicName(topicFilter))} only. Show every topic`}
                 onPress={() => setTopicFilter(null)}
                 style={({ pressed }) => [styles.filterChip, { backgroundColor: palette.primarySoft, borderColor: palette.primaryBorder }, pressed && styles.pressed]}
               >
                 <Text style={[styles.filterChipText, { color: palette.primaryInk }]} numberOfLines={1}>
-                  {topicName(topicFilter)} only
+                  {syllabusLabel(topicName(topicFilter))} only
                 </Text>
                 <Icon name={{ ios: 'xmark', android: 'close' }} color={palette.primaryInk} size={14} />
               </Pressable>
@@ -1103,7 +1104,7 @@ const AnswerCard = React.memo(function AnswerCard({
       <View style={styles.answerTop}>
         {/* Two lines, so a long topic isn't cut short by the badges beside it. */}
         <Text style={[styles.qMetaText, { color: palette.foreground }]} numberOfLines={2}>
-          Q{q.index + 1} · {q.topic || q.chapter}
+          Q{q.index + 1} · {syllabusLabel(q.topic || q.chapter)}
         </Text>
         {q.difficulty ? <Badge label={q.difficulty} tone="neutral" /> : null}
         {o === 'right' ? (
@@ -1170,8 +1171,8 @@ function TopicCard({ topic: t, several, onPractise, onSee }: { topic: TopicStren
     <Card style={styles.topicCard}>
       <View style={styles.topicTop}>
         <View style={styles.flex}>
-          <Text style={[styles.rowTitle, { color: palette.foreground }]}>{topicName(t)}</Text>
-          {t.topic ? <Text style={[styles.meta, { color: palette.mutedForeground }]}>{t.chapter} · {t.standard}</Text> : <Text style={[styles.meta, { color: palette.mutedForeground }]}>{t.standard}</Text>}
+          <Text style={[styles.rowTitle, { color: palette.foreground }]}>{syllabusLabel(topicName(t))}</Text>
+          {t.topic ? <Text style={[styles.meta, { color: palette.mutedForeground }]}>{syllabusLabel(t.chapter)} · {t.standard}</Text> : <Text style={[styles.meta, { color: palette.mutedForeground }]}>{t.standard}</Text>}
         </View>
         <Badge label={info.label} tone={info.tone} />
       </View>
@@ -1243,7 +1244,7 @@ function ChapterTree({ report, onSee }: { report: AssessmentReport; onSee: (t: T
               </View>
               <View style={styles.flex}>
                 <Text accessibilityRole="header" style={[styles.rowTitle, { color: palette.foreground }]}>
-                  {c.chapter}
+                  {syllabusLabel(c.chapter)}
                 </Text>
                 <Text style={[styles.meta, { color: palette.mutedForeground }]}>
                   {c.standard}
@@ -1261,12 +1262,12 @@ function ChapterTree({ report, onSee }: { report: AssessmentReport; onSee: (t: T
                   <TreeBranch
                     key={t.topic}
                     last={j === branches.length - 1}
-                    accessibilityLabel={`${t.topic || 'Not tagged to a topic'}: ${countsLabel(t)}, ${t.strength}% strength. See its questions`}
+                    accessibilityLabel={`${syllabusLabel(t.topic) || 'Not tagged to a topic'}: ${countsLabel(t)}, ${t.strength}% strength. See its questions`}
                     onPress={() => onSee(t)}
                   >
                     <View style={styles.topicTop}>
                       <Text style={[styles.branchTitle, styles.flex, { color: t.topic ? palette.foreground : palette.mutedForeground }]}>
-                        {t.topic || 'Not tagged to a topic'}
+                        {syllabusLabel(t.topic) || 'Not tagged to a topic'}
                       </Text>
                       <Badge label={`${t.strength}%`} tone={LEVEL_INFO[t.level].tone} />
                     </View>

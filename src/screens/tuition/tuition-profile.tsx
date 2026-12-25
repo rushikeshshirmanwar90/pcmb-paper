@@ -26,6 +26,7 @@ import { bumpDataVersion, useDataVersion } from '@/context/data-version';
 import { FlashNotice, InfoRow, useFlash } from '@/screens/tuition/admin-ui';
 import { InstituteLogoCard } from '@/screens/tuition/institute-logo-card';
 import { tuitionApi, type TuitionDetails, type Weightage } from '@/services/tuition-api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /** The tuition's details, its chapter weightage, settings on this phone, and the account. */
 export function TuitionProfileScreen() {
@@ -211,7 +212,7 @@ function WeightageEditor({ onClose }: { onClose: () => void }) {
   const save = async () => {
     if (!data) return;
     const bad = changed.find((c) => !validMarks(edits[keyOf(c)]));
-    if (bad) return setSaveError(`Marks for ${bad.chapter} must be a number from 0 to 1000.`);
+    if (bad) return setSaveError(`Marks for ${syllabusLabel(bad.chapter)} must be a number from 0 to 1000.`);
     setSaving(true);
     setSaveError(null);
     try {
@@ -300,7 +301,7 @@ function WeightageEditor({ onClose }: { onClose: () => void }) {
                   return (
                     <View key={keyOf(c)} style={[styles.chapterRow, i < list.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }]}>
                       <View style={styles.flex}>
-                        <Text style={[styles.chapter, { color: palette.foreground }]}>{c.chapter}</Text>
+                        <Text style={[styles.chapter, { color: palette.foreground }]}>{syllabusLabel(c.chapter)}</Text>
                         {invalid ? <Text style={[styles.chapterNote, { color: palette.dangerInk }]}>0 to 1000</Text> : edited ? <Text style={[styles.chapterNote, { color: palette.primary }]}>Not saved</Text> : null}
                       </View>
                       <TextInput
@@ -313,7 +314,7 @@ function WeightageEditor({ onClose }: { onClose: () => void }) {
                         placeholder="—"
                         placeholderTextColor={palette.mutedForeground}
                         keyboardType="numeric"
-                        accessibilityLabel={`Marks for ${c.chapter}`}
+                        accessibilityLabel={`Marks for ${syllabusLabel(c.chapter)}`}
                         maxLength={4}
                         selectTextOnFocus
                         style={[

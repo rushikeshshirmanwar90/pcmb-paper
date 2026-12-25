@@ -36,6 +36,7 @@ import {
   type SavedPdf,
 } from '@/services/pdf-library';
 import { createPdfVersion } from '@/services/question-pdf';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 type Palette = ReturnType<typeof getPalette>;
 type SortKey = 'newest' | 'oldest' | 'name' | 'size';
@@ -127,7 +128,7 @@ const PdfCard = memo(function PdfCard({
           <SubjectChips subjects={pdf.subject} />
           {classLine || pdf.chapters.length ? (
             <Text style={[styles.cardMeta, { color: palette.foreground }]} numberOfLines={1}>
-              {[classLine, pdf.chapters.length === 1 ? pdf.chapters[0] : pdf.chapters.length > 1 ? `${pdf.chapters.length} chapters` : ''].filter(Boolean).join('  ·  ')}
+              {[classLine, pdf.chapters.length === 1 ? syllabusLabel(pdf.chapters[0]) : pdf.chapters.length > 1 ? `${pdf.chapters.length} chapters` : ''].filter(Boolean).join('  ·  ')}
             </Text>
           ) : null}
           <Text style={[styles.cardMeta, { color: palette.mutedForeground }]} numberOfLines={1}>

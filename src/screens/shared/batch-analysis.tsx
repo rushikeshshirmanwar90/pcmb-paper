@@ -5,6 +5,7 @@ import { Badge, Card, ErrorText, ListRow, LoadingView, Muted, SectionTitle, useL
 import { useDataVersion } from '@/context/data-version';
 import { AccuracyRow, StudentInsightSheet } from '@/screens/teacher/student-insight';
 import { analysisApi } from '@/services/school-api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /**
  * Student profile analysis, batch-wise: each student's average score and
@@ -60,7 +61,7 @@ export function BatchAnalysisSection({ batchId }: { batchId: string }) {
           <SectionTitle title="The batch's weakest topics" />
           <Card>
             {data.weakTopics.map((t) => (
-              <AccuracyRow key={`${t.subject}|${t.chapter}|${t.topic}`} label={t.topic || t.chapter} detail={`${t.subject} · ${t.chapter}`} stat={t} tone="danger" />
+              <AccuracyRow key={`${t.subject}|${t.chapter}|${t.topic}`} label={syllabusLabel(t.topic || t.chapter)} detail={`${t.subject} · ${syllabusLabel(t.chapter)}`} stat={t} tone="danger" />
             ))}
           </Card>
         </>

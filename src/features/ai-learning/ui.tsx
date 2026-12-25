@@ -6,6 +6,7 @@ import { Button, Card, Icon, ProgressBar, SkeletonCards, usePalette, type IconNa
 import { StackScreen } from '@/components/stack-screen';
 import { type StudyArea } from './api';
 import { useStudent } from './state';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 export const percent = (value: number | null | undefined) => value == null ? 'Not available yet' : `${value}%`;
 
@@ -57,7 +58,7 @@ export function StudyCard({ area, primary = false, compact = false }: { area: St
   const p = usePalette();
   return <Card style={primary ? { borderColor: p.primary, borderWidth: 2 } : undefined}>
     <Label>{primary ? 'WHAT TO STUDY NEXT' : area.priority.toUpperCase()}</Label>
-    <Copy muted>{area.subject} · {area.chapter}{area.foundation ? ' · Class 11 revision' : ''}</Copy>
+    <Copy muted>{area.subject} · {syllabusLabel(area.chapter)}{area.foundation ? ' · Class 11 revision' : ''}</Copy>
     <Copy title>{area.title}</Copy>
     {!compact && <Copy>{area.reason}</Copy>}
     <Action label={primary ? 'Start Learning' : `Study ${area.title}`} primary={primary} onPress={() => openTopic(area)} />

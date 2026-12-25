@@ -35,6 +35,8 @@ type MultiSelectDropdownProps = {
   /** Summarises the picks as e.g. "3 Batches Selected" instead of listing names. */
   selectedLabel?: (count: number) => string;
   showSelectedChips?: boolean;
+  /** The text shown for an option or section title, when it isn't the value itself (e.g. syllabusLabel for chapter names). */
+  optionLabel?: (option: string) => string;
 };
 
 const formatCount = (n: number) => n.toLocaleString();
@@ -54,6 +56,7 @@ export function MultiSelectDropdown({
   applyOnDone = false,
   selectedLabel,
   showSelectedChips = false,
+  optionLabel = (option: string) => option,
 }: MultiSelectDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([]);
@@ -68,9 +71,9 @@ export function MultiSelectDropdown({
   const selectionSummary = useMemo(() => {
     if (selected.length === 0) return placeholder;
     if (selectedLabel) return selectedLabel(selected.length);
-    if (selected.length <= 2) return selected.join(', ');
-    return `${selected.slice(0, 2).join(', ')} +${selected.length - 2}`;
-  }, [placeholder, selected, selectedLabel]);
+    if (selected.length <= 2) return selected.map(optionLabel).join(', ');
+    return `${selected.slice(0, 2).map(optionLabel).join(', ')} +${selected.length - 2}`;
+  }, [optionLabel, placeholder, selected, selectedLabel]);
 
   // When nothing picked means "all of them", the total covers every option.
   const total = useMemo(() => {
@@ -80,12 +83,12 @@ export function MultiSelectDropdown({
 
   const visibleSections = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const matches = (option: string) => !needle || option.toLowerCase().includes(needle);
+    const matches = (option: string) => !needle || optionLabel(option).toLowerCase().includes(needle);
     const groups = sections ?? [{ title: '', options }];
     return groups
       .map((section) => ({ ...section, options: section.options.filter(matches) }))
       .filter((section) => section.options.length > 0);
-  }, [options, query, sections]);
+  }, [optionLabel, options, query, sections]);
 
   const toggleOption = (option: string) => {
     onSelect(selected.includes(option)
@@ -115,7 +118,7 @@ export function MultiSelectDropdown({
       <Text style={[styles.label, { color: palette.mutedForeground }]}>{label}</Text>
       <Pressable
         accessibilityRole="combobox"
-        accessibilityLabel={`${label}: ${selected.join(', ') || placeholder}`}
+        accessibilityLabel={`${label}: ${selected.map(optionLabel).join(', ') || placeholder}`}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={() => {
@@ -150,10 +153,10 @@ export function MultiSelectDropdown({
       </Pressable>
 
       {showSelectedChips && committed.length ? <View style={styles.selectedChips}>
-        {committed.map(value => <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Remove ${value}`}
+        {committed.map(value => <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Remove ${optionLabel(value)}`}
           onPress={() => commit(committed.filter(item => item !== value))}
           style={({ pressed }) => [styles.selectedChip, { backgroundColor: palette.primarySoft, borderColor: palette.primary, opacity: pressed ? 0.7 : 1 }]}>
-          <Text style={[styles.selectedChipText, { color: palette.primaryInk }]}>{value}</Text>
+          <Text style={[styles.selectedChipText, { color: palette.primaryInk }]}>{optionLabel(value)}</Text>
           <Text accessibilityElementsHidden importantForAccessibility="no" style={{ color: palette.primaryInk }}>×</Text>
         </Pressable>)}
       </View> : null}
@@ -234,10 +237,10 @@ export function MultiSelectDropdown({
                   <View key={section.title || 'options'} style={styles.section}>
                     {section.title ? (
                       <View style={styles.sectionHeader}>
-                        <Text style={[styles.sectionTitle, { color: palette.foreground }]}>{section.title}</Text>
+                        <Text style={[styles.sectionTitle, { color: palette.foreground }]}>{optionLabel(section.title)}</Text>
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel={`${allPicked ? 'Clear' : 'Select all'} in ${section.title}`}
+                          accessibilityLabel={`${allPicked ? 'Clear' : 'Select all'} in ${optionLabel(section.title)}`}
                           onPress={() => toggleSection(section.options)}
                           hitSlop={8}
                           style={({ pressed }) => [styles.sectionAction, pressed && styles.pressed]}>
@@ -264,7 +267,7 @@ export function MultiSelectDropdown({
                               opacity: pressed ? 0.75 : 1,
                             },
                           ]}>
-                          <Text style={[styles.optionText, { color: palette.foreground }]}>{option}</Text>
+                          <Text style={[styles.optionText, { color: palette.foreground }]}>{optionLabel(option)}</Text>
                           {count !== undefined ? (
                             <Text style={[styles.countText, { color: palette.mutedForeground }]}>{formatCount(count)}</Text>
                           ) : null}

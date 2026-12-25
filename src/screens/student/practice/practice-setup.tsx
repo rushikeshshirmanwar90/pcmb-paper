@@ -29,6 +29,7 @@ import {
   type PickedTopicRef,
 } from '@/screens/student/self-assessment';
 import { studentApi, type AssessmentDetail, type AssessmentPool, type PracticeChapter, type TestLevel } from '@/services/student-api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 // Start practice, as five dropdowns in the order students think it through:
 // Subjects (several) → Chapters (several, from those subjects) → Topics
@@ -182,7 +183,7 @@ export function PracticeSetup({
         <Dropdown
           step={2}
           label="Chapters"
-          value={chapters.length ? summary(chapters.length, 'chapter', chapters.map((c) => c.chapter)) : null}
+          value={chapters.length ? summary(chapters.length, 'chapter', chapters.map((c) => syllabusLabel(c.chapter))) : null}
           placeholder="Choose chapters"
           disabledReason={!subjects.length ? 'Choose a subject first.' : null}
           onPress={() => setSheet('chapters')}
@@ -190,7 +191,7 @@ export function PracticeSetup({
         <Dropdown
           step={3}
           label="Topics"
-          value={topics ? summary(topics, 'topic', picked.map((p) => p.topic || p.chapter)) : null}
+          value={topics ? summary(topics, 'topic', picked.map((p) => syllabusLabel(p.topic || p.chapter))) : null}
           placeholder="Choose topics"
           disabledReason={!chapters.length ? 'Choose chapters first: topics come from the chapters you pick.' : null}
           onPress={() => setSheet('topics')}
@@ -562,7 +563,7 @@ function ChaptersSheet({
             const on = keys.has(chapterKeyOf(ref));
             const hits = query && !named(c.chapter) ? c.topics.filter((t) => named(t.topic)).length : 0;
             const hint = `${c.standard} · ${hits ? `${hits} topic${hits === 1 ? '' : 's'} match` : c.topics.length ? `${c.topics.length} topics` : 'whole chapter'}`;
-            return <Row key={chapterKeyOf(ref)} label={c.chapter} hint={hint} on={on} disabled={full && !on} onPress={() => toggle(ref)} />;
+            return <Row key={chapterKeyOf(ref)} label={syllabusLabel(c.chapter)} hint={hint} on={on} disabled={full && !on} onPress={() => toggle(ref)} />;
           })}
         </View>
       )}
@@ -641,14 +642,14 @@ function TopicsSheet({
             return (
               <View key={chapterKeyOf(base)}>
                 <View style={[styles.groupHead, { borderBottomColor: palette.border }]}>
-                  <Text style={[styles.chapterName, styles.flex, { color: palette.foreground }]}>{c.chapter}</Text>
+                  <Text style={[styles.chapterName, styles.flex, { color: palette.foreground }]}>{syllabusLabel(c.chapter)}</Text>
                   <Text style={[styles.rowHint, { color: palette.mutedForeground }]}>
                     {c.standard}
                     {pickedHere ? ` · ${pickedHere} picked` : ''}
                   </Text>
                 </View>
                 {/* A chapter without named topics is one topic, taken whole. */}
-                {!c.topics.length ? row({ ...base, topic: '' }, 'Whole chapter') : shown.map((t) => row({ ...base, topic: t.topic }, t.topic))}
+                {!c.topics.length ? row({ ...base, topic: '' }, 'Whole chapter') : shown.map((t) => row({ ...base, topic: t.topic }, syllabusLabel(t.topic)))}
               </View>
             );
           })}

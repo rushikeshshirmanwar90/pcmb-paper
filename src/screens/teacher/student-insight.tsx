@@ -4,6 +4,7 @@ import { Badge, Card, DetailSheet, EmptyView, ErrorView, ListRow, LoadingView, M
 import { PROGRAM_LABELS, programOf, TRACKS, type Program, type Track } from '@/constants/school';
 import { analysisApi, dayLabel } from '@/services/school-api';
 import type { TopicStat } from '@/services/student-api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /** The student's program; older servers send only their track. */
 const studentProgram = (s: { program?: Program | null; track: string | null }) =>
@@ -48,7 +49,7 @@ export function StudentInsightSheet({ studentId, onClose }: { studentId: string;
                   <SectionTitle title={`${s.subject} · ${s.accuracy}% right`} />
                   <Card>
                     {s.chapters.map((c) => (
-                      <AccuracyRow key={c.chapter} label={c.chapter} stat={c} />
+                      <AccuracyRow key={c.chapter} label={syllabusLabel(c.chapter)} stat={c} />
                     ))}
                   </Card>
                 </View>
@@ -85,7 +86,7 @@ function TopicList({ title, stats, tone, empty }: { title: string; stats: TopicS
       {stats.length ? (
         <Card>
           {stats.map((s) => (
-            <AccuracyRow key={`${s.subject}|${s.chapter}|${s.topic}`} label={s.topic || s.chapter} detail={`${s.subject} · ${s.chapter}`} stat={s} tone={tone} />
+            <AccuracyRow key={`${s.subject}|${s.chapter}|${s.topic}`} label={syllabusLabel(s.topic || s.chapter)} detail={`${s.subject} · ${syllabusLabel(s.chapter)}`} stat={s} tone={tone} />
           ))}
         </Card>
       ) : (

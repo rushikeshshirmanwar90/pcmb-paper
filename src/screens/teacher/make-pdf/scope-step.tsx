@@ -7,6 +7,7 @@ import { EXAM_IDS, EXAMS, isExamId } from '@/shared/exam-bank';
 import { questionCount, scopeReady, withChapters, withExam, withSubject, type Scope } from '@/screens/teacher/make-pdf/model';
 import { Group, StepLayout } from '@/screens/teacher/make-pdf/ui';
 import type { ScopeLoad } from '@/screens/teacher/make-pdf/use-scope-options';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 const EXAM_OPTIONS = [...EXAM_IDS] as string[];
 
@@ -96,6 +97,7 @@ export function ScopeStep({
                 <MultiSelectDropdown
                   label="Chapters"
                   options={data.ordered}
+                  optionLabel={syllabusLabel}
                   counts={data.chapterCounts}
                   selected={scope.chapters}
                   onSelect={(chapters) => onScope(withChapters(scope, data.ordered.filter((name) => chapters.includes(name)), data.chapterTopics))}
@@ -109,6 +111,7 @@ export function ScopeStep({
                   <MultiSelectDropdown
                     label="Topics"
                     options={topicOptions}
+                    optionLabel={syllabusLabel}
                     sections={topicSections}
                     counts={data.topicCounts}
                     selected={scope.topics}

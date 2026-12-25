@@ -9,6 +9,7 @@ import { face } from '@/design/type';
 import { parseNodeId, schoolStandard } from '@/features/syllabus/learning-node';
 import { assessmentHref } from '@/screens/student/practice/practice-place';
 import { GROUP_TITLE, LEVEL_TONE, learnFromTestHref, questApi, scoreLine, type InsightTopic, type QuestLevel, type TestInsights } from './api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 const GROUPS: QuestLevel[] = ['weak', 'getting-there', 'strong', 'not-enough'];
 /** Questions in the re-check of a weak topic (plan §3.2): a pass moves the topic up. */
@@ -78,7 +79,7 @@ function TopicRow({ topic: t, testId, ai }: { topic: InsightTopic; testId: strin
           <Text style={[styles.label, { color: palette.foreground }]} numberOfLines={2}>
             {t.label}
           </Text>
-          {t.topic && t.chapter ? <Text style={[styles.detail, { color: palette.mutedForeground }]} numberOfLines={1}>{t.chapter}</Text> : null}
+          {t.topic && t.chapter ? <Text style={[styles.detail, { color: palette.mutedForeground }]} numberOfLines={1}>{syllabusLabel(t.chapter)}</Text> : null}
         </View>
         <Text style={[styles.score, { color: palette.foreground }]}>{scoreLine(t.thisTest)}</Text>
       </View>

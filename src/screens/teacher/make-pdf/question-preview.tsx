@@ -5,12 +5,13 @@ import { MathText } from '@/components/math-text';
 import { usePalette } from '@/components/kit';
 import type { Question } from '@/types/pcmb';
 import { answerOf } from '@/screens/teacher/question-selection/answer';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 const LEVEL_NAMES: Record<string, string> = { Easy: 'Easy', Mid: 'Medium', Hard: 'Hard' };
 
 /** "Kinematics · Velocity · Medium · JEE MAIN 2020": where a question sits, without its answer. */
 export const questionMeta = (question: Question) =>
-  [question.chapter, question.topic, LEVEL_NAMES[question.difficulty] ?? question.difficulty, question.source].filter(Boolean).join(' · ');
+  [syllabusLabel(question.chapter), syllabusLabel(question.topic), LEVEL_NAMES[question.difficulty] ?? question.difficulty, question.source].filter(Boolean).join(' · ');
 
 /**
  * A question as it will read in the PDF: its text and figures, then its options.

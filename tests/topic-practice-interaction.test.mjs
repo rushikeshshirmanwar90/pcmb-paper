@@ -11,6 +11,7 @@ import { readPracticeDrafts } from '../src/screens/student/practice-drafts.ts';
 import * as xpPlan from '../src/engagement/xp-plan.ts';
 import * as learnCheck from '../src/engagement/learn-check.ts';
 import * as learningNode from '../src/features/syllabus/learning-node.ts';
+import * as syllabusLabelModule from '../src/features/syllabus/syllabus-label.ts';
 function harness({ owl = false } = {}) {
   let cursor = 0;
   const hooks = [], calls = [], waiting = [];
@@ -23,6 +24,7 @@ function harness({ owl = false } = {}) {
   const questions = ['a', 'b'].map((x, index) => ({ _id: x.repeat(24), questionText: `Question ${index}`, answerType: 'MCQ', standard: '11th', chapter: 'Motion', topic: 'Vectors' }));
   const kit = Object.fromEntries(['Badge', 'Button', 'Card', 'DetailSheet', 'EmptyView', 'ErrorText', 'ErrorView', 'Icon', 'LoadingView', 'Muted', 'Notice', 'ProgressBar', 'SectionTitle', 'Segmented'].map(x => [x, x]));
   const deps = {
+    '@/features/syllabus/syllabus-label': syllabusLabelModule,
     react: React, 'react-native': { Pressable: 'Pressable', View: 'View', StyleSheet: { create: x => x }, AccessibilityInfo: {}, Platform: { OS: 'ios' } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     '@/components/app-text': { Text: 'Text' }, '@/components/stack-screen': { PageFrame: 'PageFrame' },

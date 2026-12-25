@@ -5,6 +5,7 @@ import { MathText } from '@/components/math-text';
 import { useDataVersion } from '@/context/data-version';
 import { AccuracyRow } from '@/screens/teacher/student-insight';
 import { analysisApi } from '@/services/school-api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /**
  * How the batch did on a test: the spread of scores, topic understanding
@@ -52,7 +53,7 @@ export function TestAnalysisSection({ testId, submitted }: { testId: string; sub
       <Card>
         {data.topics.length ? (
           data.topics.map((t) => (
-            <AccuracyRow key={`${t.chapter}|${t.topic}`} label={t.topic || t.chapter} detail={t.topic ? t.chapter : undefined} stat={t} tone={t.accuracy < 40 ? 'danger' : t.accuracy >= 70 ? 'success' : undefined} />
+            <AccuracyRow key={`${t.chapter}|${t.topic}`} label={syllabusLabel(t.topic || t.chapter)} detail={t.topic ? syllabusLabel(t.chapter) : undefined} stat={t} tone={t.accuracy < 40 ? 'danger' : t.accuracy >= 70 ? 'success' : undefined} />
           ))
         ) : (
           <Muted>The questions have no topics to group by.</Muted>
@@ -64,7 +65,7 @@ export function TestAnalysisSection({ testId, submitted }: { testId: string; sub
         <Card key={q.index}>
           <View style={styles.qTop}>
             <Text style={[styles.qNum, { color: palette.primary }]}>
-              Q{q.index + 1} · {q.topic || q.chapter}
+              Q{q.index + 1} · {syllabusLabel(q.topic || q.chapter)}
             </Text>
             <Text style={[styles.qPct, { color: (q.accuracy ?? 0) < 40 ? palette.dangerInk : palette.foreground }]}>{q.accuracy}% right</Text>
           </View>

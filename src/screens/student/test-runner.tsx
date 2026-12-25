@@ -64,6 +64,7 @@ import {
 import { owlTips } from '@/design/owl-tips';
 import { OwlMood } from '@/design/owl-tokens';
 import { ResultOwl, TestXpCard } from '@/screens/student/xp-card';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 type Phase =
   | { kind: 'loading' }
@@ -746,7 +747,7 @@ function Runner({
   const questionMeta = (position: number) => (
     <View style={styles.qMeta}>
       <Text style={[styles.qMetaText, { color: palette.foreground }]} numberOfLines={1}>
-        Q{numberAt(position)} · {questions[position].chapter || questions[position].subject}
+        Q{numberAt(position)} · {syllabusLabel(questions[position].chapter) || questions[position].subject}
       </Text>
       <Text style={[styles.qMarks, { color: palette.mutedForeground }]}>
         +{test.marksPerQuestion}

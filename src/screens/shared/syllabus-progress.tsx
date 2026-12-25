@@ -6,6 +6,7 @@ import { Card, Chips, ErrorText, ErrorView, Icon, LoadingView, Muted, ProgressBa
 import type { SchoolSubject } from '@/constants/school';
 import { bumpDataVersion } from '@/context/data-version';
 import { dayLabel, schoolApi, todayISODate, type SyllabusProgress } from '@/services/school-api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 type Chapter = NonNullable<SyllabusProgress['syllabus']>['chapters'][number];
 
@@ -140,7 +141,7 @@ function ChapterCard({
           size={20}
         />
         <View style={styles.flex}>
-          <Text style={[styles.chapterName, { color: palette.foreground }]}>{chapter.chapter}</Text>
+          <Text style={[styles.chapterName, { color: palette.foreground }]}>{syllabusLabel(chapter.chapter)}</Text>
           <Text style={[styles.meta, { color: palette.mutedForeground }]}>
             {chapter.standard} · {whole ? (done ? 'Covered' : 'Not covered yet') : `${done}/${chapter.topics.length} topics`}
           </Text>
@@ -150,7 +151,7 @@ function ChapterCard({
       {open
         ? chapter.topics.map((t) => {
             const key = `${chapter.standard}|${chapter.chapter}|${t.topic}`;
-            const label = t.topic || 'Whole chapter';
+            const label = syllabusLabel(t.topic) || 'Whole chapter';
             const row = (
               <>
                 <Icon

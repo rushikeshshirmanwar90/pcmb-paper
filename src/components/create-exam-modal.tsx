@@ -43,6 +43,7 @@ import { cleanWatermark, MAX_WATERMARK } from '@/shared/watermark';
 import { DateField } from '@/screens/teacher/date-field';
 import { openPdf, pdfContentLabel, printPdf, sharePdf, type SavedPdf } from '@/services/pdf-library';
 import { SmartPdfScreen } from './smart-pdf-screen';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 interface CreateExamModalProps {
   visible: boolean;
@@ -577,7 +578,7 @@ export function QuestionSetFlow({
   const [pickedChapters, setPickedChapters] = useState<string[]>(seed ? [seed.chapter] : []);
   const [pickedTopics, setPickedTopics] = useState<string[]>(seed ? [seed.topic] : []);
   // A PDF paper's name is the topic (else the chapter) picked, e.g. "EMI", until the teacher types their own.
-  const autoTitle = isPdf && !locked ? titleFromNames(pickedTopics.length ? pickedTopics : pickedChapters) : '';
+  const autoTitle = isPdf && !locked ? titleFromNames((pickedTopics.length ? pickedTopics : pickedChapters).map((name) => syllabusLabel(name))) : '';
   const title = typedTitle ?? autoTitle;
   // Edit mode lists either this topic's questions or every pick, whatever topic it is from.
   const [view, setView] = useState<'all' | 'selected'>(seed ? 'all' : 'selected');
@@ -1157,6 +1158,7 @@ export function QuestionSetFlow({
             <MultiSelectDropdown
               label="Chapters"
               options={chapters}
+              optionLabel={syllabusLabel}
               counts={chapterCounts}
               selected={pickedChapters}
               onSelect={chooseChapters}
@@ -1178,6 +1180,7 @@ export function QuestionSetFlow({
             <MultiSelectDropdown
               label="Topics"
               options={topicOptions}
+              optionLabel={syllabusLabel}
               sections={topicSections}
               counts={topicCounts}
               selected={pickedTopics}

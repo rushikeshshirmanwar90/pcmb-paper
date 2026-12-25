@@ -30,6 +30,7 @@ import { openPdf, sharePdf, type SavedPdf } from '@/services/pdf-library';
 import { MyPdfsScreen } from '@/components/my-pdfs-screen';
 import { useChapterTopicOptions } from '@/hooks/use-chapter-topic-options';
 import { subjectsFor } from '@/constants/syllabus';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 // ─── constants ──────────────────────────────────────────────────────────────
 
@@ -509,7 +510,7 @@ function BrowseQuestions({
                 style={[styles.activePill, { backgroundColor: palette.primarySoft, borderColor: palette.primaryBorder }]}
               >
                 <Text style={[styles.activePillText, { color: palette.primaryInk }]}>
-                  Chapter: {filters.chapter}
+                  Chapter: {syllabusLabel(filters.chapter)}
                 </Text>
                 <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} tintColor={palette.primaryInk} size={11} />
               </Pressable>
@@ -520,7 +521,7 @@ function BrowseQuestions({
                 style={[styles.activePill, { backgroundColor: palette.primarySoft, borderColor: palette.primaryBorder }]}
               >
                 <Text style={[styles.activePillText, { color: palette.primaryInk }]}>
-                  Topic: {filters.topic}
+                  Topic: {syllabusLabel(filters.topic)}
                 </Text>
                 <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} tintColor={palette.primaryInk} size={11} />
               </Pressable>
@@ -583,6 +584,7 @@ function BrowseQuestions({
             <DropdownSelect
               label="Chapter"
               options={chapters}
+              optionLabel={syllabusLabel}
               counts={chapterCounts}
               emptyText="No chapters uploaded for this selection"
               selected={filters.chapter}
@@ -595,6 +597,7 @@ function BrowseQuestions({
             <DropdownSelect
               label="Topic"
               options={topics}
+              optionLabel={syllabusLabel}
               counts={topicCounts}
               emptyText="No topics uploaded for this selection"
               selected={filters.topic}

@@ -4,6 +4,7 @@ import { Text } from '@/components/app-text';
 import { Badge, Card, EmptyView, Muted, ProgressBar, SectionTitle, usePalette } from '@/components/kit';
 import { LEVEL_WORDS, groupTopics, notEnoughReason, percentLabel, topicLine, weakEvidence } from '@/screens/shared/result-format';
 import type { TopicPerformance, WeakTopic } from '@/services/school-api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /**
  * Accuracy per topic, grouped by subject, with a bar each. The server rates every topic
@@ -40,7 +41,7 @@ export function TopicPerformanceList({ topics, audience }: { topics: TopicPerfor
                     </Text>
                     {t.topic && t.chapter ? (
                       <Text style={[styles.detail, { color: palette.mutedForeground }]} numberOfLines={1}>
-                        {t.chapter}
+                        {syllabusLabel(t.chapter)}
                       </Text>
                     ) : null}
                   </View>
@@ -74,7 +75,7 @@ export function WeakTopicsSection({ weak, audience }: { weak: WeakTopic[]; audie
               <Text style={[styles.label, styles.flex, { color: palette.foreground }]}>{t.label}</Text>
               <Badge label="NEEDS WORK" tone="danger" />
             </View>
-            {t.topic && t.chapter ? <Text style={[styles.detail, { color: palette.mutedForeground }]}>{t.chapter}</Text> : null}
+            {t.topic && t.chapter ? <Text style={[styles.detail, { color: palette.mutedForeground }]}>{syllabusLabel(t.chapter)}</Text> : null}
             <Text style={[styles.evidence, { color: palette.dangerInk }]}>{weakEvidence(t)}</Text>
             <Text style={[styles.recommendation, { color: palette.foreground }]}>
               <Text style={styles.bold}>Recommendation: </Text>

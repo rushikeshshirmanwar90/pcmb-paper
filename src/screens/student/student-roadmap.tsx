@@ -14,6 +14,7 @@ import { face } from '@/design/type';
 import { owlTips } from '@/design/owl-tips';
 import { OwlMood } from '@/design/owl-tokens';
 import { Neo } from '@/design/tokens';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 const RECENT_SHOWN = 3;
 /** From this text size up, a subject's coverage bar goes under its name instead of beside it. */
@@ -52,7 +53,7 @@ export function StudentRoadmapScreen() {
       owlWidth={108}
       owlTips={owlTips('syllabus', [
         coveredChapters ? `${coveredChapters} ${subject} chapter${coveredChapters === 1 ? '' : 's'} covered!` : null,
-        nextChapter ? `Next: ${nextChapter.chapter}.` : null,
+        nextChapter ? `Next: ${syllabusLabel(nextChapter.chapter)}.` : null,
         weakTopic ? `Worth a look: ${weakTopic}.` : null,
       ])}
       onRefresh={() => {
@@ -96,7 +97,7 @@ export function StudentRoadmapScreen() {
       <DetailSheet visible={showRecent} title="Covered in class lately" onClose={() => setShowRecent(false)}>
         <Card style={styles.flush}>
           {recent.map((r, i) => (
-            <ListRow key={r.id} title={r.topic || r.chapter} subtitle={`${r.subject}${r.topic ? ` · ${r.chapter}` : ''} · ${dayLabel(r.coveredOn)}`} last={i === recent.length - 1} />
+            <ListRow key={r.id} title={syllabusLabel(r.topic || r.chapter)} subtitle={`${r.subject}${r.topic ? ` · ${syllabusLabel(r.chapter)}` : ''} · ${dayLabel(r.coveredOn)}`} last={i === recent.length - 1} />
           ))}
         </Card>
       </DetailSheet>
@@ -151,7 +152,7 @@ function CoverageCard({ batch, recent, onShowRecent }: { batch: NonNullable<Stud
           <Text style={[styles.label, { color: palette.mutedForeground }]}>Covered lately</Text>
           {recent.slice(0, RECENT_SHOWN).map((r) => (
             <Text key={r.id} style={[styles.recentLine, { color: palette.foreground }]} numberOfLines={1}>
-              {r.topic || r.chapter} <Text style={{ color: palette.mutedForeground }}>· {r.subject} · {dayLabel(r.coveredOn)}</Text>
+              {syllabusLabel(r.topic || r.chapter)} <Text style={{ color: palette.mutedForeground }}>· {r.subject} · {dayLabel(r.coveredOn)}</Text>
             </Text>
           ))}
           {recent.length > RECENT_SHOWN ? (
@@ -189,7 +190,7 @@ function ChapterCard({ chapter, open, onToggle, mine, subject, version }: { chap
       >
         <View style={styles.head}>
           <View style={styles.flex}>
-            <Text style={[styles.chapter, { color: palette.foreground }]}>{chapter.chapter}</Text>
+            <Text style={[styles.chapter, { color: palette.foreground }]}>{syllabusLabel(chapter.chapter)}</Text>
             <View style={styles.badges}>
               {/* Only a chapter from another class needs its class named. */}
               {!mine ? <Badge label={chapter.standard} /> : null}
@@ -204,19 +205,19 @@ function ChapterCard({ chapter, open, onToggle, mine, subject, version }: { chap
         {chapter.strong.length ? (
           <View style={styles.lineRow}>
             <Badge label="Strong" tone="success" />
-            <Text style={[styles.line, { color: palette.foreground }]}>{chapter.strong.join(', ')}</Text>
+            <Text style={[styles.line, { color: palette.foreground }]}>{chapter.strong.map(syllabusLabel).join(', ')}</Text>
           </View>
         ) : null}
         {chapter.weak.length ? (
           <View style={styles.lineRow}>
             <Badge label="Work on" tone="danger" />
-            <Text style={[styles.line, { color: palette.foreground }]}>{chapter.weak.join(', ')}</Text>
+            <Text style={[styles.line, { color: palette.foreground }]}>{chapter.weak.map(syllabusLabel).join(', ')}</Text>
           </View>
         ) : null}
       </Pressable>
       {open
         ? chapter.topics.map((t) => {
-            const name = t.topic || 'Whole chapter';
+            const name = syllabusLabel(t.topic) || 'Whole chapter';
             const meta = [t.coveredOn ? `Covered ${dayLabel(t.coveredOn)}` : 'Not covered yet', t.answered ? `${t.accuracy}% right in ${t.answered} answers` : null].filter(Boolean).join(' · ');
             // Each topic (or the whole chapter, when it has none) opens its learning page by its stable ID.
             const node = roadmapNode(version, subject, chapter, t.topic);

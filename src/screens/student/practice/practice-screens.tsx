@@ -12,6 +12,7 @@ import { PRACTICE_TAB } from '@/screens/student/student-practice';
 import { TopicPracticeSheet } from '@/screens/student/topic-practice-sheet';
 import { applyAnswer, coverageLabel, nextPlace, statsAt, type PracticeMode, type PracticeNode } from '@/screens/student/topic-practice';
 import { studentApi, type PracticeTree } from '@/services/student-api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 // Topic practice as pushed screens: /practice/[subject] lists a subject's
 // chapters; /practice/[subject]/[chapter] shows the chapter's topics, or, with
@@ -86,7 +87,7 @@ export function PracticeChapterScreen({
   // A topic list, unless a topic (or the whole chapter) was picked, or the chapter has no named topics.
   const atNode = !!chapter && (!hasTopics || topicParam === WHOLE_CHAPTER || !!topic);
 
-  const title = topic?.topic ?? chapter?.chapter ?? chapterParam ?? 'Chapter';
+  const title = syllabusLabel(topic?.topic ?? chapter?.chapter ?? chapterParam ?? 'Chapter');
   const start = (node: PracticeNode, mode: PracticeMode) => {
     // Practising opens a page of its own, with room to work.
     router.push(practiceSessionHref(node, mode));
@@ -120,7 +121,7 @@ export function PracticeChapterScreen({
   }
 
   return (
-    <StackScreen title={title} subtitle={chapter && title !== chapter.chapter ? `${subject} · ${chapter.chapter}` : subject ?? undefined} onRefresh={unavailable ? undefined : trees.refresh} refreshing={trees.refreshing}>
+    <StackScreen title={title} subtitle={chapter && topic ? `${subject} · ${syllabusLabel(chapter.chapter)}` : subject ?? undefined} onRefresh={unavailable ? undefined : trees.refresh} refreshing={trees.refreshing}>
       {trees.error && tree ? <StaleNotice message={trees.error} onRetry={trees.reload} /> : null}
       {body}
     </StackScreen>

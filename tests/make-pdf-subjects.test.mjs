@@ -11,6 +11,7 @@ import ts from 'typescript';
 import { deriveSubjects, subjectCounts, subjectHeader, unresolvedSubjectCount, unresolvedSubjectMessage } from '../src/screens/teacher/make-pdf/pdf-subjects.ts';
 import * as selection from '../src/screens/teacher/question-selection/model.ts';
 import { EMPTY_BANK_SCOPE } from '../src/screens/teacher/make-pdf/bank-scope.ts';
+import * as syllabusLabelModule from '../src/features/syllabus/syllabus-label.ts';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const base = { ...EMPTY_BANK_SCOPE, course: 'Competitive', exam: 'JEE', standard: '12th', subject: 'Physics' };
@@ -102,6 +103,7 @@ function harness(path, mocks = {}) {
     '@/components/keyboard-safe-view': { KeyboardSafeView: 'KeyboardSafeView' },
     '@/services/pdf-questions': {}, '@/screens/teacher/make-pdf/bank-scope': {}, '@/screens/teacher/make-pdf/model': {},
     '@/screens/teacher/make-pdf/question-preview': {}, '@/screens/teacher/make-pdf/ui': { CountField: 'CountField' },
+    '@/features/syllabus/syllabus-label': syllabusLabelModule,
     './action-menu': {}, './question-editor': {}, './edit-tip': {}, './reorder-list': {}, './question-card': {}, './model': selection, './pdf-subjects': { subjectCounts, unresolvedSubjectCount, unresolvedSubjectMessage }, ...mocks,
   };
   const req = createRequire(import.meta.url);

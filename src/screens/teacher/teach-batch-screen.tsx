@@ -12,6 +12,7 @@ import { BatchLeagueSection } from '@/screens/shared/batch-league';
 import { SyllabusProgressView } from '@/screens/shared/syllabus-progress';
 import { dateTimeLabel, dayLabel, schoolApi, type TestSummary } from '@/services/school-api';
 import { describeSchedule } from '@/services/tuition-api';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 type BatchViewKey = 'syllabus' | 'students' | 'tests' | 'league';
 /** The view each batch was last left on (this session), so coming back lands there. */
@@ -72,7 +73,7 @@ export function TeachBatchScreen({ batchId }: { batchId: string }) {
                 {progress.recent.length ? (
                   <Card style={styles.listCard}>
                     {progress.recent.slice(0, 8).map((p, i, list) => (
-                      <ListRow key={p.id} title={p.topic || p.chapter} subtitle={`${p.subject} · ${p.topic ? `${p.chapter} · ` : ''}${dayLabel(p.coveredOn)}${p.teacher ? ` · ${p.teacher}` : ''}`} last={i === list.length - 1} />
+                      <ListRow key={p.id} title={syllabusLabel(p.topic || p.chapter)} subtitle={`${p.subject} · ${p.topic ? `${syllabusLabel(p.chapter)} · ` : ''}${dayLabel(p.coveredOn)}${p.teacher ? ` · ${p.teacher}` : ''}`} last={i === list.length - 1} />
                     ))}
                   </Card>
                 ) : (

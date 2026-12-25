@@ -22,6 +22,7 @@ import { addQuestions, moveQuestion, removeQuestion, replaceQuestion } from '@/s
 import { QuestionPreview, questionMeta } from '@/screens/teacher/make-pdf/question-preview';
 import { MAX_SELECTED, selectedCount, selectSubjects, type SubjectSelection } from './model';
 import type { Question } from '@/types/pcmb';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 const PAGE_SIZE = 20;
 
@@ -337,10 +338,10 @@ function SubjectBrowser({ session, subjects, totalSelected, allowReplace, onChan
           {!replacing && (review || shown) ? <EditTip /> : null}
           {replacing ? <><Notice text="Select a checkbox to replace the question. Existing selections stay until then." /><Button label="Cancel Replacement" variant="secondary" style={compactButton} onPress={() => { setReplacing(null); setReview(true); }} /></> : null}
           {!review ? <>
-            <MultiSelectDropdown label="Chapters / Topics" options={data?.chapters.map(c => c.name) ?? []} counts={Object.fromEntries((data?.chapters ?? []).map(c => [c.name, c.count]))} selected={scope.chapters} placeholder="All chapters" allWhenNone applyOnDone searchable showSelectedChips={false}
+            <MultiSelectDropdown label="Chapters / Topics" options={data?.chapters.map(c => c.name) ?? []} optionLabel={syllabusLabel} counts={Object.fromEntries((data?.chapters ?? []).map(c => [c.name, c.count]))} selected={scope.chapters} placeholder="All chapters" allWhenNone applyOnDone searchable showSelectedChips={false}
               onSelect={chapters => changeScope(withChapters(scope, chapters, liveData.current?.topics ?? []))} />
             {/* Always shown: its list follows the chapters picked. */}
-            <MultiSelectDropdown label="Topics" options={[...new Set(topics.map(t => t.name))]} selected={scope.topics} placeholder="All topics" emptyText="These chapters have no topics" allWhenNone applyOnDone searchable showSelectedChips={false}
+            <MultiSelectDropdown label="Topics" options={[...new Set(topics.map(t => t.name))]} optionLabel={syllabusLabel} selected={scope.topics} placeholder="All topics" emptyText="These chapters have no topics" allWhenNone applyOnDone searchable showSelectedChips={false}
               sections={(data?.chapters ?? []).map(c => ({ title: c.name, options: topics.filter(t => t.chapter.toLowerCase() === c.name.toLowerCase()).map(t => t.name) })).filter(s => s.options.length)}
               onSelect={topics => changeScope({ ...scope, topics })} />
             <MultiSelectDropdown label="Question Sources" options={availableSources.map(s => s.label)}

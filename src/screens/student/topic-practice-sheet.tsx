@@ -57,6 +57,7 @@ import { addSessionAward, sessionReasons, type SessionXp } from '@/engagement/xp
 import { learnCheckLine, type LearnCheckProgress } from '@/engagement/learn-check';
 import { checkCellOf } from '@/features/syllabus/learning-node';
 import { XpCard, XpCelebration } from '@/screens/student/xp-card';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /** A checked answer, as the server marked and saved it. */
 type Result = { selected: string; correct: boolean; correctAnswer: string; explanation: string; explanationDiagramUrls: string[] };
@@ -188,7 +189,7 @@ function PracticeSheetBody({
     return (
       <QuestionChips number={w.current} total={w.of}>
         {x.source ? <OwlChip label={x.source} tone="gold" /> : null}
-        {node.topic === null && x.topic ? <OwlChip label={x.topic} tone="neutral" /> : null}
+        {node.topic === null && x.topic ? <OwlChip label={syllabusLabel(x.topic)} tone="neutral" /> : null}
         {tally.answered ? <OwlChip label={`${tally.correct}/${tally.answered} right this session`} tone="green" /> : null}
         {mode === 'retry' && x.mine && !results[x._id] ? <OwlChip label={`You answered ${x.mine.selected} before`} tone="orange" /> : null}
       </QuestionChips>
@@ -570,7 +571,7 @@ function PracticeSheetBody({
           <StepSlide step={q._id} direction={direction} style={styles.step}>
           <View style={styles.badges}>
             {q.source ? <Badge label={q.source} tone="violet" /> : null}
-            {node.topic === null && q.topic ? <Badge label={q.topic} tone="neutral" /> : null}
+            {node.topic === null && q.topic ? <Badge label={syllabusLabel(q.topic)} tone="neutral" /> : null}
             {tally.answered ? <Badge label={`${tally.correct}/${tally.answered} right this session`} tone="primary" /> : null}
             {mode === 'retry' && q.mine && !results[q._id] ? <Badge label={`You answered ${q.mine.selected} before`} tone="warning" /> : null}
           </View>
@@ -754,7 +755,7 @@ function Summary({
                 <Pressable
                   key={question._id}
                   accessibilityRole="button"
-                  accessibilityLabel={`Question ${numberOf(index)}${showTopic && question.topic ? `, ${question.topic}` : ''}: ${OUTCOME[outcome].label}. Open it again`}
+                  accessibilityLabel={`Question ${numberOf(index)}${showTopic && question.topic ? `, ${syllabusLabel(question.topic)}` : ''}: ${OUTCOME[outcome].label}. Open it again`}
                   onPress={() => onOpen(index)}
                   style={({ pressed }) => [
                     styles.qRow,
@@ -766,7 +767,7 @@ function Summary({
                   <View style={styles.flex}>
                     <Text style={[styles.qTitle, { color: palette.foreground }]} numberOfLines={2}>
                       Question {numberOf(index)}
-                      {showTopic && question.topic ? <Text style={{ color: palette.mutedForeground, fontFamily: face.regular }}> · {question.topic}</Text> : null}
+                      {showTopic && question.topic ? <Text style={{ color: palette.mutedForeground, fontFamily: face.regular }}> · {syllabusLabel(question.topic)}</Text> : null}
                     </Text>
                     <Text style={[styles.qMeta, { color: ink[outcome] }]}>
                       {outcome === 'wrong' && selected ? `Wrong · you chose ${selected}` : OUTCOME[outcome].label}

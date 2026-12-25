@@ -12,6 +12,7 @@ import { ALL_CHAPTER_QUESTIONS, statsAt, type PracticeNode } from '@/screens/stu
 import { studentApi, type AssessmentSummary } from '@/services/student-api';
 import { face } from '@/design/type';
 import { shape } from '@/design/student-shape';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 // "Continue where you left off" (Zeigarnik): one card, the most useful
 // unfinished thing. An unfinished self-assessment comes first (its clock may be
@@ -52,11 +53,11 @@ export function ContinueCard({ title = 'Continue' }: { title?: string }) {
   if (!hasBank || !item) return null;
 
   const icon: IconName = item?.kind === 'assessment' ? { ios: 'pause.circle', android: 'pause_circle' } : { ios: 'book', android: 'menu_book' };
-  const name = item ? (item.kind === 'assessment' ? item.a.title : item.node.topic ?? `${item.node.chapter} · ${ALL_CHAPTER_QUESTIONS}`) : '';
+  const name = item ? (item.kind === 'assessment' ? syllabusLabel(item.a.title) : syllabusLabel(item.node.topic) ?? `${syllabusLabel(item.node.chapter)} · ${ALL_CHAPTER_QUESTIONS}`) : '';
   const meta = item
     ? item.kind === 'assessment'
       ? `Self-assessment · ${summaryLine(item.a)}`
-      : `${item.node.subject}${item.node.topic ? ` · ${item.node.chapter}` : ''} · ${item.answered} of ${item.questions} done`
+      : `${item.node.subject}${item.node.topic ? ` · ${syllabusLabel(item.node.chapter)}` : ''} · ${item.answered} of ${item.questions} done`
     : '';
 
   return (

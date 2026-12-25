@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as syllabusLabelModule from '../src/features/syllabus/syllabus-label.ts';
 
 function load(path, deps) {
   const source = readFileSync(new URL(path, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true } });
   const exports = {};
-  vm.runInNewContext(outputText, { exports, URLSearchParams, require: key => { assert(key in deps, key); return deps[key]; } });
+  vm.runInNewContext(outputText, { exports, URLSearchParams, require: key => { if (key === '@/features/syllabus/syllabus-label') return syllabusLabelModule; assert(key in deps, key); return deps[key]; } });
   return exports;
 }
 const navigation = load('../src/features/ai-learning/navigation.ts', {});

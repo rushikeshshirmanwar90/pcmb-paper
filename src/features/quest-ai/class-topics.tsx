@@ -8,6 +8,7 @@ import { face } from '@/design/type';
 import { Disclosure, ExplanationNotice, ExplanationView } from '@/features/ai-learning/explanation-view';
 import { LEVEL_TONE, questApi, type ClassTopic } from './api';
 import { FeedbackRow } from './feedback-row';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /**
  * The class's topics from a test, for its teachers (Quest AI plan §4): how the class did on each
@@ -43,7 +44,7 @@ function WeakTopic({ topic: t, onHidden }: { topic: ClassTopic; onHidden: () => 
       <View style={styles.top}>
         <View style={styles.flex}>
           <Text style={[styles.label, { color: palette.foreground }]}>{t.label}</Text>
-          {t.topic && t.chapter ? <Text style={[styles.detail, { color: palette.mutedForeground }]}>{t.chapter}</Text> : null}
+          {t.topic && t.chapter ? <Text style={[styles.detail, { color: palette.mutedForeground }]}>{syllabusLabel(t.chapter)}</Text> : null}
         </View>
         <Badge label={t.levelLabel} tone={LEVEL_TONE[t.level]} />
       </View>

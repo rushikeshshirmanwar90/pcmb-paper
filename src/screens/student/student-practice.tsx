@@ -21,6 +21,7 @@ import { face } from '@/design/type';
 import { shape } from '@/design/student-shape';
 import { owlTips } from '@/design/owl-tips';
 import { OwlMood } from '@/design/owl-tokens';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /** The tab's key in role-tabs. */
 export const PRACTICE_TAB = 'practice';
@@ -85,9 +86,9 @@ export function StudentPracticeScreen() {
       owl={OwlMood.practice}
       owlWidth={96}
       owlTips={owlTips('practice', [
-        weakest ? `Try ${weakest.topic || weakest.chapter} next. It needs work.` : null,
+        weakest ? `Try ${syllabusLabel(weakest.topic || weakest.chapter)} next. It needs work.` : null,
         practiceLeft ? `${practiceLeft} practice XP left today.` : null,
-        last.data ? `Pick up ${last.data.topic ?? last.data.chapter} where you left off.` : null,
+        last.data ? `Pick up ${syllabusLabel(last.data.topic ?? last.data.chapter)} where you left off.` : null,
         going.length ? `${going.length} practice test${going.length === 1 ? '' : 's'} to finish.` : null,
       ])}
       // Nothing loads without a question bank, so there's nothing to refresh.

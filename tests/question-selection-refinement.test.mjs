@@ -9,6 +9,7 @@ import { sourceOptions, bankBody, EMPTY_BANK_SCOPE } from '../src/screens/teache
 import * as selection from '../src/screens/teacher/question-selection/model.ts';
 import * as model from '../src/screens/teacher/make-pdf/model.ts';
 import * as bankScope from '../src/screens/teacher/make-pdf/bank-scope.ts';
+import * as syllabusLabelModule from '../src/features/syllabus/syllabus-label.ts';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const base = { ...EMPTY_BANK_SCOPE, course: 'Competitive', exam: 'JEE', standard: '11th', subject: 'Physics' };
@@ -75,7 +76,7 @@ function harness(path, mocks = {}, expose = '') {
     '@/screens/teacher/make-pdf/question-preview': { QuestionPreview: 'QuestionPreview', questionMeta: q => q.chapter },
     '@/screens/teacher/make-pdf/ui': { CountField: 'CountField' },
     './question-card': { SelectionCard: 'SelectionCard', SelectedQuestionRow: 'SelectedQuestionRow' },
-    './model': selection, './answer': { answerOf }, ...mocks,
+    './model': selection, './answer': { answerOf }, '@/features/syllabus/syllabus-label': syllabusLabelModule, ...mocks,
     '@/screens/teacher/question-selection/answer': { answerOf },
     '@/design/haptics': { haptic: { success() {}, warning() {}, select() {}, tap() {} } },
   };

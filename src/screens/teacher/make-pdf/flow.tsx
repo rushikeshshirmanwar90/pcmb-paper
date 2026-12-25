@@ -21,6 +21,7 @@ import { SubjectReview } from '@/screens/teacher/make-pdf/subject-review';
 import { StepHeader } from '@/screens/teacher/make-pdf/ui';
 import type { Question } from '@/types/pcmb';
 import { selectedQuestions, type SubjectSelection } from '@/screens/teacher/question-selection/model';
+import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 /** Four short steps, each with one job, then the finished paper. */
 type Step = 'class' | 'questions' | 'format' | 'settings' | 'done';
@@ -111,7 +112,7 @@ export function MakePdfFlow({
   const subject = subjectHeader(deriveSubjects(selected));
   const subjectBlock = unresolvedSubjectMessage(selected);
   const chapters = scope.topics.length ? scope.topics : scope.chapters.length ? scope.chapters : chaptersOf(selected);
-  const titleDefault = titleFromNames(chapters) || [scope.course === 'Competitive' ? scope.exam : scope.course, scope.standard, subject].filter(Boolean).join(' ');
+  const titleDefault = titleFromNames(chapters.map((name) => syllabusLabel(name))) || [scope.course === 'Competitive' ? scope.exam : scope.course, scope.standard, subject].filter(Boolean).join(' ');
   const standardDefault = standardsOf(selected);
 
   const makeExamPdf = async (style: PaperStyle) => {
