@@ -11,7 +11,7 @@ older servers that don't send the new fields still work, because every new field
 
 | What | Files |
 |---|---|
-| Progress header (streak, goal, level + title) and its "Your progress" sheet | `src/screens/student/progress-header.tsx`, `progress-sheet.tsx`, `src/engagement/progress-format.ts` |
+| Progress header (streak, goal, level + title, "How to earn" link) and its "Your progress" sheet (where to earn next, ways to earn, level, folded "How XP is counted") | `src/screens/student/progress-header.tsx`, `progress-sheet.tsx`, `src/engagement/progress-format.ts` (`todayLine`, `waysToEarn`, `earnHint`, `isRestTime`); "Continue" comes from `useContinueItem` in `practice/continue-card.tsx` |
 | Store of the latest snapshot and award (incl. `breakdown`, `levelUp`, `earn`) | `src/engagement/engagement-store.ts` |
 | XP card / celebration (per-difficulty rows, level-up and new-title line) | `src/screens/student/xp-card.tsx`, `src/engagement/xp-plan.ts` |
 | League screen (`/league`) and Home card | `src/screens/student/league-screen.tsx`, `league-card.tsx`, `src/engagement/league-format.ts` |

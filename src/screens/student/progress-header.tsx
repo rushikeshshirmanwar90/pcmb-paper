@@ -4,7 +4,7 @@ import { Text } from '@/components/app-text';
 import { Badge, Button, Card, Icon, Muted, ProgressBar, usePalette, useTextStyles } from '@/components/kit';
 import { useEngagement } from '@/engagement/engagement-provider';
 import type { MeSnapshot } from '@/engagement/engagement-store';
-import { goalFill, goalLabel, levelCaption, levelFill, levelLabel, shouldStack, streakLabel } from '@/engagement/progress-format';
+import { earnHint, goalFill, goalLabel, levelCaption, levelFill, levelLabel, shouldStack, streakLabel } from '@/engagement/progress-format';
 import { useLook } from '@/design/look';
 import { CountUp } from '@/design/neo-kit';
 import { OwlIconTile } from '@/design/owl-kit';
@@ -33,7 +33,7 @@ export function ProgressHeader() {
   return (
     <View style={styles.wrap}>
       {status === 'error' ? <StaleNote offline={offline} onRetry={reload} /> : null}
-      {/* One button: any tile opens "Your progress" (level, next title, how XP is earned). */}
+      {/* One button: any tile opens "Your progress" (where to earn next, the level, how XP is counted). */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${streakLabel(me.streak)} ${goalLabel(me.today)} ${levelLabel(me.xp)}`}
@@ -45,8 +45,23 @@ export function ProgressHeader() {
         <GoalChip today={me.today} style={stack ? styles.half : styles.third} />
         <LevelChip xp={me.xp} style={stack ? styles.full : styles.third} />
       </Pressable>
+      <EarnHint today={me.today} onPress={() => setOpen(true)} />
       <ProgressSheet me={me} visible={open} onClose={() => setOpen(false)} />
     </View>
+  );
+}
+
+/** While today's goal is open (and not at night): what's left, and the way to where XP is earned. */
+function EarnHint({ today, onPress }: { today: MeSnapshot['today']; onPress: () => void }) {
+  const palette = usePalette();
+  const hint = earnHint(today, new Date());
+  if (!hint) return null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${hint}. How to earn XP`} onPress={onPress} hitSlop={6} style={({ pressed }) => [styles.hint, pressed && styles.pressed]}>
+      <Text style={[styles.hintText, { color: palette.mutedForeground }]}>{hint} · </Text>
+      <Text style={[styles.hintLink, { color: palette.primaryInk }]}>How to earn</Text>
+      <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} size={14} color={palette.primaryInk} />
+    </Pressable>
   );
 }
 
@@ -203,6 +218,9 @@ const styles = StyleSheet.create({
   skeleton: { height: 96, borderRadius: Neo.radius.lg, borderWidth: Neo.border.width, marginRight: Neo.shadow.md, marginBottom: Neo.shadow.md },
   errorCard: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   stale: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hint: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignSelf: 'flex-start', minHeight: 32 },
+  hintText: { fontSize: 13.5, fontFamily: face.medium },
+  hintLink: { fontSize: 13.5, fontFamily: face.bold },
   retry: { minHeight: 44, justifyContent: 'center' },
   retryText: { fontSize: 14, fontFamily: face.bold, textDecorationLine: 'underline' },
 });

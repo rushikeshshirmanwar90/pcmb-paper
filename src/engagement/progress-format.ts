@@ -74,6 +74,67 @@ export function earnRows(earn: EarnTable): { label: string; value: string; note?
   return rows;
 }
 
+// ─── Where to earn next (the sheet's top and the header's hint) ──────────────
+
+/** The hour in India (0–23), where every XP day is counted. */
+export const indiaHour = (now: Date) => new Date(now.getTime() + 5.5 * 3600 * 1000).getUTCHours();
+
+/** From 11 pm to 5 am the sheet says goodnight instead of offering more work. */
+export const isRestTime = (now: Date) => {
+  const h = indiaHour(now);
+  return h >= 23 || h < 5;
+};
+
+/** Practice XP has stopped for today; tests and self-assessments still count. */
+export const practiceCapped = (today: MeSnapshot['today']) => today.practiceCap > 0 && today.practiceXp >= today.practiceCap;
+
+/**
+ * The line under today's number: what's left, in questions when the server sent its rates
+ * ("40 XP to today's goal, about 3 Medium PYQs"), done, or capped.
+ */
+export function todayLine(today: MeSnapshot['today'], earn: EarnTable | undefined): string {
+  if (today.goalMet) return 'Goal done for today. Anything more is a bonus.';
+  const left = Math.max(0, today.goal - today.xp);
+  if (practiceCapped(today)) return `${left} XP to today's goal. Practice XP is done for today; a test or self-assessment still counts.`;
+  const medium = earn?.practice.find((p) => p.difficulty === 'Medium')?.right;
+  if (!medium) return `${left} XP to today's goal.`;
+  const n = Math.max(1, Math.ceil(left / medium));
+  return `${left} XP to today's goal, about ${plural(n, 'Medium PYQ')}.`;
+}
+
+/** The header's small link while today's goal is open: "40 XP to go today". Null once it's met or at rest time. */
+export function earnHint(today: MeSnapshot['today'], now: Date): string | null {
+  if (today.goalMet || isRestTime(now)) return null;
+  return `${Math.max(0, today.goal - today.xp)} XP to go today`;
+}
+
+/** "Hard 24 · Medium 16 · Easy 10 XP", Hard first (it always pays full). */
+export const practiceRates = (earn: EarnTable) =>
+  `${['Hard', 'Medium', 'Easy']
+    .map((d) => earn.practice.find((p) => p.difficulty === d))
+    .filter((p): p is EarnTable['practice'][number] => !!p)
+    .map((p) => `${p.difficulty} ${p.right}`)
+    .join(' · ')} XP`;
+
+export type EarnWay = 'practice' | 'plan' | 'syllabus' | 'tests';
+
+/**
+ * "Ways to earn": where each kind of XP comes from, in the order worth doing. The numbers are the
+ * server's (none on servers or tuitions that don't send them); each row opens its place.
+ */
+export function waysToEarn(earn: EarnTable | undefined): { way: EarnWay; label: string; detail: string }[] {
+  return [
+    { way: 'practice', label: 'Practise PYQs', detail: earn ? practiceRates(earn) : 'XP for every first try' },
+    {
+      way: 'plan',
+      label: 'Your study plan',
+      detail: earn?.learnCheck ? `Read a topic, then 3 PYQs on it: +${earn.learnCheck} XP` : 'Read a topic, then practise it',
+    },
+    { way: 'syllabus', label: 'Next in your syllabus', detail: "What's covered in class, and what to practise next" },
+    { way: 'tests', label: 'Tests', detail: earn ? `+${earn.test} XP for finishing one, never for marks` : 'XP for finishing one, never for marks' },
+  ];
+}
+
 /** The fine print under the table. */
 export function earnNotes(earn: EarnTable): string[] {
   const notes = [`Practice XP stops at ${earn.practicePerDay} a day. Anything more is pure skill.`];

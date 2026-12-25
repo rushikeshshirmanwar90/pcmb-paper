@@ -162,4 +162,41 @@ describe('"Your progress" sheet', () => {
     assert.ok(!earnRows(v1).some((r) => r.note?.includes('pays less')), 'v1: nothing scaled');
     assert.ok(!earnRows(v1).some((r) => r.label.startsWith('Learn & check')));
   });
+
+  test('where to earn next: what is left, in questions; done; capped; ways in order', async () => {
+    const { todayLine, practiceRates, waysToEarn } = await import('../src/engagement/progress-format.ts');
+    const earn = {
+      version: 2,
+      practice: [
+        { difficulty: 'Easy', right: 10, full: 10, wrong: 2 },
+        { difficulty: 'Medium', right: 16, full: 16, wrong: 3 },
+        { difficulty: 'Hard', right: 24, full: 24, wrong: 4 },
+      ],
+      mistakeFixed: [], selfPerQuestion: { min: 2, max: 4 }, selfMax: 120, test: 80, learnCheck: 15, practicePerDay: 300,
+      lateNight: { fromHour: 0, toHour: 5 }, nextTitle: null,
+    };
+    const today = me().today;
+    assert.equal(todayLine(today, earn), "40 XP to today's goal, about 3 Medium PYQs.");
+    assert.equal(todayLine({ ...today, xp: 90 }, earn), "10 XP to today's goal, about 1 Medium PYQ.");
+    assert.equal(todayLine(today, undefined), "40 XP to today's goal.", 'no rates (v1 server): no question count');
+    assert.equal(todayLine({ ...today, xp: 120, goalMet: true }, earn), 'Goal done for today. Anything more is a bonus.');
+    assert.match(todayLine({ ...today, practiceXp: 400, practiceCap: 400 }, earn), /Practice XP is done for today; a test or self-assessment still counts/);
+    assert.equal(practiceRates(earn), 'Hard 24 · Medium 16 · Easy 10 XP');
+    assert.deepEqual(waysToEarn(earn).map((w) => w.way), ['practice', 'plan', 'syllabus', 'tests']);
+    assert.equal(waysToEarn(earn)[1].detail, 'Read a topic, then 3 PYQs on it: +15 XP');
+    assert.equal(waysToEarn(earn)[3].detail, '+80 XP for finishing one, never for marks');
+    assert.ok(waysToEarn(undefined).every((w) => !/\d/.test(w.detail)), 'no numbers without the server’s rates');
+  });
+
+  test('the header hint and rest time follow India time', async () => {
+    const { earnHint, isRestTime } = await import('../src/engagement/progress-format.ts');
+    const at = (ist) => new Date(`2026-12-25T${ist}:00+05:30`);
+    assert.equal(isRestTime(at('22:59')), false);
+    assert.equal(isRestTime(at('23:00')), true);
+    assert.equal(isRestTime(at('04:59')), true);
+    assert.equal(isRestTime(at('05:00')), false);
+    assert.equal(earnHint(me().today, at('18:00')), '40 XP to go today');
+    assert.equal(earnHint(me().today, at('23:30')), null, 'no nudge at night');
+    assert.equal(earnHint({ ...me().today, goalMet: true }, at('18:00')), null, 'nothing once the goal is met');
+  });
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/app-text';
 import { Card, Icon, SectionTitle, useLoad, usePalette, type IconName, IconTile } from '@/components/kit';
@@ -22,8 +22,10 @@ import { syllabusLabel } from '@/features/syllabus/syllabus-label';
 
 type Item = { kind: 'assessment'; a: AssessmentSummary } | { kind: 'topic'; node: PracticeNode; answered: number; questions: number };
 
-export function ContinueCard({ title = 'Continue' }: { title?: string }) {
-  const palette = usePalette();
+/** What there is to continue: its name, a line about it and where it opens. Null when there's nothing (or no question bank). */
+export type ContinueItem = { name: string; meta: string; icon: IconName; href: Href };
+
+export function useContinueItem(): ContinueItem | null {
   const user = useSignedInUser();
   const program = programOf(user);
   const hasBank = questionBankOf(program) !== null;
@@ -35,7 +37,6 @@ export function ContinueCard({ title = 'Continue' }: { title?: string }) {
     enabled: hasBank && !!lastPlace,
     cacheKey: lastPlace ? `practice-tree:${lastPlace.subject}` : undefined,
   });
-  const router = useRouter();
 
   const unfinished = (assessments.data ?? []).find((a) => a.state === 'in-progress') ?? null;
   let item: Item | null = unfinished ? { kind: 'assessment', a: unfinished } : null;
@@ -51,14 +52,22 @@ export function ContinueCard({ title = 'Continue' }: { title?: string }) {
     }
   }
   if (!hasBank || !item) return null;
+  return item.kind === 'assessment'
+    ? { name: syllabusLabel(item.a.title), meta: `Self-assessment · ${summaryLine(item.a)}`, icon: { ios: 'pause.circle', android: 'pause_circle' }, href: assessmentHref({ kind: 'session', id: item.a.id }) }
+    : {
+        name: syllabusLabel(item.node.topic) ?? `${syllabusLabel(item.node.chapter)} · ${ALL_CHAPTER_QUESTIONS}`,
+        meta: `${item.node.subject}${item.node.topic ? ` · ${syllabusLabel(item.node.chapter)}` : ''} · ${item.answered} of ${item.questions} done`,
+        icon: { ios: 'book', android: 'menu_book' },
+        href: practiceSessionHref(item.node, 'continue'),
+      };
+}
 
-  const icon: IconName = item?.kind === 'assessment' ? { ios: 'pause.circle', android: 'pause_circle' } : { ios: 'book', android: 'menu_book' };
-  const name = item ? (item.kind === 'assessment' ? syllabusLabel(item.a.title) : syllabusLabel(item.node.topic) ?? `${syllabusLabel(item.node.chapter)} · ${ALL_CHAPTER_QUESTIONS}`) : '';
-  const meta = item
-    ? item.kind === 'assessment'
-      ? `Self-assessment · ${summaryLine(item.a)}`
-      : `${item.node.subject}${item.node.topic ? ` · ${syllabusLabel(item.node.chapter)}` : ''} · ${item.answered} of ${item.questions} done`
-    : '';
+export function ContinueCard({ title = 'Continue' }: { title?: string }) {
+  const palette = usePalette();
+  const router = useRouter();
+  const item = useContinueItem();
+  if (!item) return null;
+  const { name, meta, icon } = item;
 
   return (
     <>
@@ -69,7 +78,7 @@ export function ContinueCard({ title = 'Continue' }: { title?: string }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Continue ${name}. ${meta}`}
-              onPress={() => router.push(item.kind === 'assessment' ? assessmentHref({ kind: 'session', id: item.a.id }) : practiceSessionHref(item.node, 'continue'))}
+              onPress={() => router.push(item.href)}
               style={({ pressed }) => [styles.row, pressed && { backgroundColor: palette.muted }]}
             >
               <IconTile icon={icon} tone="accent" />
