@@ -85,7 +85,12 @@ if (!await canConnect("127.0.0.1")) {
 }
 
 const expoCli = createRequire(import.meta.url).resolve("expo/bin/cli");
+// PowerShell's npm drops the `--` in `npm run expo:local -- --port 8081 --clear`:
+// npm keeps --port and --clear (npm_config_port/npm_config_clear = "true") and
+// passes only "8081", which Expo would read as the project folder. Hand them back.
 const args = process.argv.slice(2);
+if (process.env.npm_config_port === "true" && /^\d+$/.test(args[0] ?? "")) args.splice(0, 1, "--port", args[0]);
+if (process.env.npm_config_clear === "true" && !args.includes("--clear")) args.push("--clear");
 const child = spawn(process.execPath, [expoCli, ...(args[0] && !args[0].startsWith("-") ? [] : ["start"]), ...args], {
   stdio: "inherit",
   env: {
