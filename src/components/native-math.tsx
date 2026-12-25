@@ -459,7 +459,7 @@ function OverUnder({ node, ctx }: { node: MNode; ctx: Ctx }) {
   return (
     <View style={[{ alignItems: 'center' }, arrowBase ? { marginHorizontal: ctx.fs * REL_SPACE } : null]}>
       {overAccent ? (
-        <View style={{ marginBottom: -ctx.fs * 0.14, transform: slant }}>
+        <View style={[{ marginBottom: -ctx.fs * 0.14 }, slant ? { transform: slant } : null]}>
           <Accent mark={overAccent.text} width={overAccent.attrs.stretchy === 'true' ? baseWidth : undefined} ctx={ctx} />
         </View>
       ) : over ? (
