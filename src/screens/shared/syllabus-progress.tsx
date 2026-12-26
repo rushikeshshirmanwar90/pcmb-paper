@@ -13,16 +13,27 @@ type Chapter = NonNullable<SyllabusProgress['syllabus']>['chapters'][number];
 /**
  * A batch's syllabus for one subject at a time, chapter by chapter, with each
  * topic ticked when it was covered. Teachers tick and untick topics (dated
- * today); students see it read-only.
+ * today); students see it read-only. A new `refreshKey` loads the ticks again
+ * (keeping the open chapter), for a screen that stays mounted, like a tab.
  */
-export function SyllabusProgressView({ batchId, subjects, editable }: { batchId: string; subjects: SchoolSubject[]; editable: boolean }) {
+export function SyllabusProgressView({
+  batchId,
+  subjects,
+  editable,
+  refreshKey,
+}: {
+  batchId: string;
+  subjects: SchoolSubject[];
+  editable: boolean;
+  refreshKey?: string | number;
+}) {
   const [subject, setSubject] = useState<SchoolSubject | null>(subjects[0] ?? null);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { data, error: loadError, loading, reload, setData } = useLoad(
     () => (subject ? schoolApi.progress(batchId, subject) : Promise.resolve(null)),
-    [batchId, subject]
+    [batchId, subject, refreshKey]
   );
 
   if (!subject) return <Muted>No subjects to show.</Muted>;

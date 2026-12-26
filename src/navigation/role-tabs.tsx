@@ -7,6 +7,7 @@ import { TuitionPeopleScreen } from '@/screens/tuition/tuition-people';
 import { TuitionProfileScreen } from '@/screens/tuition/tuition-profile';
 import { TeacherHomeScreen } from '@/screens/teacher/teacher-home';
 import { TeacherBatchesScreen } from '@/screens/teacher/teacher-batches';
+import { TEACHER_SYLLABUS_TAB, TeacherSyllabusScreen } from '@/screens/teacher/teacher-syllabus';
 import { TeacherTestsScreen } from '@/screens/teacher/teacher-tests';
 import { TeacherProfileScreen } from '@/screens/teacher/teacher-profile';
 import { StudentHomeScreen } from '@/screens/student/student-home';
@@ -26,8 +27,8 @@ const PROFILE_TAB: Omit<AppTab, 'render'> = {
 const HOME_ICON: AppTab['icon'] = { sf: { default: 'house', selected: 'house.fill' }, md: 'home' };
 
 /**
- * Teacher login: their day, batches, the Test Room (now includes saved PDFs),
- * and their profile.
+ * Teacher login: their day, batches, the syllabus (mark the topics each batch
+ * has covered), the Test Room (now includes saved PDFs), and their profile.
  */
 const TEACHER_TABS: AppTab[] = [
   { key: 'home', label: 'Home', icon: HOME_ICON, render: () => <TeacherHomeScreen /> },
@@ -36,6 +37,12 @@ const TEACHER_TABS: AppTab[] = [
     label: 'Batches',
     icon: { sf: { default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }, md: 'grid_view' },
     render: () => <TeacherBatchesScreen />,
+  },
+  {
+    key: TEACHER_SYLLABUS_TAB,
+    label: 'Syllabus',
+    icon: { sf: { default: 'checklist', selected: 'checklist.checked' }, md: 'checklist' },
+    render: () => <TeacherSyllabusScreen />,
   },
   {
     key: 'tests',

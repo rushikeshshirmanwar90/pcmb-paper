@@ -28,6 +28,7 @@ import { KeyboardAwareScrollView, KeyboardSafeView, useKeyboardVisible, useScrol
 import { getPalette, MaxContentWidth } from '@/constants/theme';
 import { cachedLoad, loadShared } from '@/services/load-cache';
 import { useTabBarHeight } from '@/hooks/use-tab-bar-height';
+import { useFloatingRoom } from '@/context/floating-room';
 import { SubjectMark, type ArtName } from '@/design/illustrations';
 import { useLook } from '@/design/look';
 import type { OwlArtName } from '@/design/owl-art';
@@ -164,6 +165,8 @@ export function Screen({
   const tabBarHeight = useTabBarHeight();
   const neo = useNeo();
   const owlLook = useOwlLook();
+  // A student's tabs: room under the content for Mr. Owl in the corner (0 elsewhere).
+  const floatingRoom = useFloatingRoom();
   if (owlLook) {
     return (
       <View style={[styles.root, { backgroundColor: palette.background }]}>
@@ -171,7 +174,7 @@ export function Screen({
         {scroll ? (
           <ScrollView
             style={styles.flex}
-            contentContainerStyle={[styles.content, styles.owlContent, { paddingBottom: tabBarHeight + 24 }]}
+            contentContainerStyle={[styles.content, styles.owlContent, { paddingBottom: tabBarHeight + 24 + floatingRoom }]}
             keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.ink} colors={[palette.ink]} /> : undefined}
           >
@@ -202,7 +205,7 @@ export function Screen({
       )}
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[styles.content, neo && styles.neoContent, { paddingBottom: tabBarHeight + 24 }]}
+          contentContainerStyle={[styles.content, neo && styles.neoContent, { paddingBottom: tabBarHeight + 24 + floatingRoom }]}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={neo ? palette.ink : palette.primary} colors={neo ? [palette.ink] : undefined} /> : undefined

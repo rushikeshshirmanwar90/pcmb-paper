@@ -25,6 +25,10 @@ export type StudyArea = {
   reason: string; level: string | null; understanding: { name: 'Foundation' | 'Developing' | 'Proficient' | 'Advanced'; hint: string } | null; next: string; trend: string; repeated: boolean; hasMistakes: boolean;
   lastEvidenceAt: string | null; examNote: string; foundation: boolean;
   progress?: { attempted: number; correct: number; mistakes: number };
+  /** Which way recent answers moved; null with too few answers. Older servers leave it out (only `trend` says it). */
+  movement?: 'improving' | 'declining' | 'stable' | null;
+  /** Weak in the student's latest test (Quest AI), so it comes first. */
+  fromTest?: { testId: string; title: string } | null;
 };
 export type StudyStep = { id: string; cell: string | null; label: string; title: string; reason: string; action: string; kind: string };
 export type SubjectOverview = { subject: string; trend: string; strengths: string[]; attention: string[]; unattempted: string[]; needsAssessment: string[]; next: string | null; hasEvidence: boolean };
